@@ -47,7 +47,7 @@
     const id = encodeURIComponent(String(request.id));
     const href = `#/request/${id}`;
     const totals = request.totals || {};
-    const confirmed = Number(totals.confirmedCents ?? request.raisedCents ?? request.raisedCents ?? 0);
+    const confirmed = Number(totals.confirmedCents ?? request.raisedCents ?? 0);
     const pending = Number(totals.pendingCents ?? request.pendingCents ?? 0);
     const principal = Number(request.principalCents || 0);
     const pct = principal ? Math.min(100, Math.floor(confirmed * 100 / principal)) : 0;
@@ -96,7 +96,7 @@
   }
 
   function personRow(user, action = '') {
-    return `<li class="person-card"><div class="person-card-identity">${window.Format.avatar(user)}<div><strong>${esc(user.name)}</strong><span class="muted">Funds For Family member</span></div></div>${action}</li>`;
+    return `<li class="person person-card"><div class="person-card-identity">${window.Format.avatar(user)}<span class="person-name">${esc(user.name)}</span></div>${action}</li>`;
   }
 
   window.CardUI = { status, dateLabel, progress, requestCard, actionCard, metricCard, personRow, categories: CATEGORIES };
