@@ -35,6 +35,7 @@
             <p class="hint" id="w-h-upi">Add it so people can pay you in one tap. You can change it later in Profile.</p>
             <p class="error" id="w-e-upi" role="alert"></p>
           </div>
+          <p class="legal-links">Please read our <a href="/terms.html" target="_blank" rel="noopener noreferrer">Terms</a> and <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a> before agreeing.</p>
           <div class="field">
             <label class="check" for="w-terms">
               <input id="w-terms" name="terms" type="checkbox" ${termsDone ? 'checked' : ''} aria-describedby="w-e-form">
