@@ -39,7 +39,7 @@
       <div class="ledger-row-main"><p class="eyebrow">${esc(STATUS[r.status] || r.status)}</p>
         <h3><a href="#/request/${encodeURIComponent(r.id)}">${esc(r.purpose || 'Request')}</a></h3>
         <p class="muted">You lent ${esc(inr(r.myLentCents))} · repaid ${esc(inr(r.myRepaidCents))}</p></div>
-      <div class="ledger-row-amount"><strong>${esc(inr(r.myOwedCents))}</strong><span class="muted">Still owed to you</span>
+      <div class="ledger-row-amount"><strong>${esc(inr(r.myOwedCents))} still owed to you</strong>
         <a class="text-link" href="#/request/${encodeURIComponent(r.id)}">View details →</a></div>
     </article>`;
   }
@@ -73,7 +73,6 @@
     const firstName = String(ctx.me?.name || 'there').trim().split(/\s+/)[0];
     const owed = total(lending, 'myOwedCents');
     const lent = total(lending, 'myLentCents');
-    const confirmedForRequests = total(mine, 'totals.confirmedCents');
     const hasRecords = needs.length + mine.length + lending.length > 0;
 
     const metrics = `<div class="metric-grid home-metrics">
@@ -93,7 +92,7 @@
         <a class="btn btn-primary" href="#/new">Create a request</a>
       </header>
       <section class="home-needs" aria-labelledby="needs-title">
-        <div class="section-heading-row"><div><p class="eyebrow">Next steps</p><h2 id="needs-title">Needs you <span class="needs-counter" id="needs-count">${needs.length}</span></h2></div>
+        <div class="section-heading-row"><div><p class="eyebrow">Next steps</p><h2 id="needs-title">Needs you (<span class="needs-counter" id="needs-count">${needs.length}</span>)</h2></div>
           <span class="result-count">${needs.length ? 'Action required' : 'All caught up'}</span></div>
         ${needsHtml}
       </section>
