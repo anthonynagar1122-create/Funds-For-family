@@ -136,7 +136,7 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
   --card-gap: 12px;
   --layout-gap: 24px;
   --shadow-card: 0 1px 2px rgba(20,32,28,.06), 0 4px 14px rgba(20,32,28,.035);
-}body.member-app main{ max-width: 1120px; }body.member-app #desktop-new-request{ display: none; }body.member-app body:has(#primary-nav:not([hidden])) #desktop-new-request:not([hidden]){ display: inline-flex; }
+}body.member-app main{ max-width: 1120px; }body.member-app #desktop-new-request{ display: none; }body.member-app:has(#primary-nav:not([hidden])) #desktop-new-request:not([hidden]){ display: inline-flex; }
 @media (min-width: 769px) {body.member-app #primary-nav .tab-new{ display: none; }body.member-app .topbar{ min-height: 72px; }body.member-app #desktop-new-request{ margin-left: 4px; }
 }
 @media (max-width: 768px) {body.member-app #desktop-new-request{ display: none !important; }body.member-app #primary-nav .tab-new{ display: inline-flex; }body.member-app #primary-nav .tab{ min-height: 48px; }body.member-app #primary-nav .tab-new{ border-radius: 10px; }
