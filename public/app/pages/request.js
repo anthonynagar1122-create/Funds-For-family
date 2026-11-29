@@ -127,6 +127,9 @@
     const overdueText = `Reminder: the repayment for "${r.purpose}" (request ${r.id}, ${money(r.principalCents)}) was due on ${r.repaymentDate}. Please record it on Funds For Family.`;
     const canWithdraw = isBorrower && ['awaiting_contact', 'contact_declined', 'pending_verification', 'open'].includes(r.status) && confirmed === 0;
     const canClose = isBorrower && r.status === 'open' && confirmed > 0;
+    const canReceipt = isBorrower || isContact || lenders.some((l) => l.userId === me.id)
+      || contributions.some((c) => c.contributorId === me.id)
+      || repayments.some((p) => p.payerId === me.id || p.lenderId === me.id);
     const ownerActions = (canWithdraw || canClose) ? `
       <div class="row-actions request-owner-actions no-print">
         ${canClose ? '<button class="btn btn-secondary" id="close-request" type="button">Close at confirmed amount</button>' : ''}
@@ -140,6 +143,7 @@
         <p class="eyebrow">Request details · ${esc(window.CardModel.requestCard(r, me).role === 'borrower' ? 'Your request' : 'Your circle')}</p>
         <h1 id="detail-title" tabindex="-1">${esc(r.purpose)}</h1>
         <div class="meta">${statusBadge(r.status)}<span>Requested by ${esc(name(r.borrowerId))}</span><span>Trusted contact: ${esc(name(r.trustedContactId))}</span></div>
+        ${canReceipt ? `<p class="no-print"><a class="text-link" href="#/receipt/${encodeURIComponent(r.id)}">View transaction receipt →</a></p>` : ''}
         <div class="request-facts"><div><span>Requested</span><strong>${money(r.principalCents)}</strong></div><div><span>Repay by</span><strong>${esc(day(r.repaymentDate))}</strong></div>
           ${r.daysOverdue > 0 ? `<div><span>Overdue</span><strong>${esc(r.daysOverdue)} days</strong></div>` : ''}</div>
         ${r.status === 'repaid' ? '<p id="repaid-banner" class="banner-quiet" role="status">Repaid. Thank you for keeping your word.</p>' : ''}
