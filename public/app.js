@@ -91,35 +91,11 @@
     $('#detail-title')?.focus();
   }
 
-  // ---- My activity (loop A) ----
+  // ---- Secondary activity ledger ----
   async function renderActivity() {
     show('view-activity');
-    let data;
-    try {
-      data = await api('/activity');
-    } catch (err) {
-      $('#view-activity').querySelectorAll('[id^="activity-"]').forEach((el) => {
-        el.innerHTML = `<p class="error" role="alert">Could not load your activity. ${esc(err.message)}</p>`;
-      });
-      return;
-    }
-    const groups = {
-      borrowing: data.borrowing,
-      lending: data.lending,
-      repayments: [...data.repayments.made, ...data.repayments.received],
-      roles: [...data.roles.trustedContact, ...data.roles.verifier],
-    };
-    for (const [name, rows] of Object.entries(groups)) {
-      const box = $(`#activity-${name}`);
-      if (rows.length === 0) {
-        box.innerHTML = '<p class="empty">Nothing here yet.</p>';
-        continue;
-      }
-      box.innerHTML = `<ul class="list">${rows.map((r) => `
-        <li><a href="#request/${esc(r.requestId)}">${esc((r.purpose || '').slice(0, 90))}</a>
-          <span class="muted">${esc(r.myRole)}${r.myAmountCents > 0 ? ` · ${money(r.myAmountCents)}` : ''} · ${esc(r.repaymentDate)}</span>
-          ${statusBadge(r.status)}</li>`).join('')}</ul>`;
-    }
+    try { await ActivityPage.render($('#view-activity')); }
+    catch (err) { $('#view-activity').innerHTML = `<div class="page-empty panel-card"><h1>Activity</h1><p class="error" role="alert">${esc(err.message)}</p><a class="btn btn-secondary" href="#/home">Back home</a></div>`; }
   }
 
   // ---- Circle ----
@@ -304,11 +280,16 @@
     try { await HomePage.render($('#home')); } catch (err) { $('#home').innerHTML = `<p class="error" role="alert">${esc(err.message)}</p>`; }
     $('#home-title')?.focus();
   }
+  async function renderRequests() {
+    show('view-feed');
+    try { await RequestsPage.render($('#requests'), { me }); }
+    catch (err) { $('#requests').innerHTML = `<div class="page-empty panel-card"><h1>Requests</h1><p class="error" role="alert">${esc(err.message)}</p></div>`; }
+  }
   Router.register('home', guarded(renderHome));
-  Router.register('feed', guarded(renderFeed)); // the older feed stays reachable at #/feed
+  Router.register('requests', guarded(renderRequests));
   Router.register('new', guarded(renderNew));
-  Router.register('requests', guarded(renderActivity));
-  Router.register('request', guarded((id) => (id ? renderDetail(id) : renderActivity())));
+  Router.register('activity', guarded(renderActivity));
+  Router.register('request', guarded((id) => (id ? renderDetail(id) : renderRequests())));
   Router.register('circle', guarded(renderPeople));
   Router.register('profile', guarded((sub) => renderProfile(sub)));
   Router.register('workspace', guarded(renderWorkspace));
