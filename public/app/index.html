@@ -17,6 +17,7 @@
   <header class="topbar">
     <a class="brand" href="/">Funds For Family</a>
     <nav id="primary-nav" aria-label="Primary" hidden></nav>
+    <a id="desktop-new-request" class="btn btn-primary" href="#/new" hidden>New request</a>
     <div id="auth-slot"></div>
   </header>
 
@@ -31,12 +32,7 @@
 
     <section id="view-home" hidden aria-label="Home"><div id="home"></div></section>
 
-    <section id="view-feed" hidden aria-labelledby="feed-title">
-      <h1 id="feed-title">Feed</h1>
-      <p class="muted">Approved requests from people you follow and people who follow you.</p>
-      <ul class="cards" id="feed-list"></ul>
-      <p class="empty" id="feed-empty" hidden>No approved requests in your circle yet. Follow people to see their requests.</p>
-    </section>
+    <section id="view-feed" hidden aria-label="Requests"><div id="requests"></div></section>
 
     <section id="view-new" hidden aria-label="New request"><div id="new-root"></div></section>
 
@@ -80,7 +76,10 @@
   <script src="/app/api.js"></script>
   <script src="/app/nav.js"></script>
   <script src="/app/card-model.js"></script>
+  <script src="/app/cards.js"></script>
   <script src="/app/pages/welcome.js"></script>
+  <script src="/app/pages/requests.js"></script>
+  <script src="/app/pages/activity.js"></script>
   <script src="/app/pages/home.js"></script>
   <script src="/app/pages/new-request.js"></script>
   <script src="/vendor/qr.js"></script>
