@@ -27,7 +27,7 @@
   }
 
   const TAB_FOR = {
-    home: 'home', requests: 'requests', feed: 'requests', request: 'requests',
+    home: 'home', requests: 'requests', feed: 'requests', request: 'requests', receipt: 'requests',
     activity: 'requests', new: 'new', circle: 'circle', profile: 'profile',
     workspace: 'workspace',
   };
