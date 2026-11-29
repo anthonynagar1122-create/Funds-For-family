@@ -83,7 +83,7 @@
     </div>`;
 
     const needsHtml = needs.length
-      ? `<div class="home-action-list" id="needs-list">${needs.map(actionCard).join('')}</div>`
+      ? `<ul class="cards home-action-list" id="needs-list">${needs.map((item) => `<li>${actionCard(item)}</li>`).join('')}</ul>`
       : '<div class="empty-inline" id="needs-empty">Nothing needs you right now. We will show actions here when someone needs your confirmation or decision.</div>';
 
     root.innerHTML = `<div class="page-stack home-page">
