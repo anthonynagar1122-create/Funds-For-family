@@ -145,7 +145,7 @@ test('the restricted workspace is absent for members and role-labelled for admin
 test('mobile navigation uses five member destinations and activity stays secondary', { skip }, async () => {
   const { page, ctx } = await open('#/home', { width: 375 });
   try {
-    await page.getByRole('link', { name: 'Requests' }).click();
+    await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Requests' }).click();
     await page.waitForSelector('#view-feed:not([hidden])');
     assert.equal((await page.locator('[aria-current="page"]').innerText()).trim(), 'Requests');
     await page.goto(`http://127.0.0.1:${server.address().port}/app/#/activity`, { waitUntil: 'load' });
