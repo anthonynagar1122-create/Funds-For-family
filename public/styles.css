@@ -345,3 +345,38 @@ body:has(#primary-nav:not([hidden])) #desktop-new-request:not([hidden]) { displa
 
 /* keep compact action controls usable */
 .btn-sm { min-height: 44px; }
+
+.receipt-page { gap: 12px; }
+.receipt-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.receipt-document { display: grid; gap: 20px; padding: 30px; }
+.receipt-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 18px; border-bottom: 2px solid var(--color-ink-900); }
+.receipt-header h1 { margin: 0; }
+.receipt-id { color: var(--color-ink-500); margin: 6px 0 0; font-size: .84rem; }
+.receipt-summary h2 { margin: 0 0 4px; }
+.receipt-summary > .muted { margin: 0 0 16px; }
+.receipt-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.receipt-section { display: grid; gap: 10px; }
+.receipt-section h2 { margin: 0; font-size: 1.08rem; padding-bottom: 8px; border-bottom: 1px solid var(--color-border); }
+.receipt-table-wrap { overflow-x: auto; }
+.receipt-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.receipt-table th, .receipt-table td { padding: 10px 9px; text-align: left; border-bottom: 1px solid var(--color-border); vertical-align: top; }
+.receipt-table th { background: var(--color-canvas); color: var(--color-ink-700); font-weight: 700; }
+.receipt-table .numeric { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.receipt-date { display: block; color: var(--color-ink-500); font-size: .78rem; margin-top: 3px; }
+.receipt-foot { padding-top: 12px; border-top: 1px solid var(--color-border); color: var(--color-ink-500); font-size: .84rem; }
+.receipt-foot p { margin: 4px 0; }
+@media (max-width: 767px) {
+  .receipt-document { padding: 18px; }
+  .receipt-metrics { grid-template-columns: 1fr; }
+  .receipt-header { flex-direction: column; }
+}
+@media print {
+  body { background: #fff !important; }
+  .topbar, #primary-nav, #auth-slot, .receipt-toolbar { display: none !important; }
+  main { max-width: none; padding: 0; margin: 0; }
+  .receipt-page { display: block; }
+  .receipt-document { border: 0; box-shadow: none; padding: 0; gap: 14px; }
+  .receipt-table { font-size: 9pt; }
+  .receipt-table th, .receipt-table td { padding: 6px; }
+  .receipt-table tr { break-inside: avoid; }
+}
