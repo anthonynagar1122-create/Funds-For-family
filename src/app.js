@@ -644,6 +644,23 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
     if (r) res.json({ request: await detail(r, req.user.id) });
   });
 
+  // A printable receipt is more restricted than the general circle-visible request detail.
+  // Only the borrower, trusted contact, contributors, and repayment participants can access it.
+  api.get('/requests/:id/receipt', async (req, res) => {
+    const r = await visibleRequest(req, res);
+    if (!r) return;
+    const [contribs, repays] = await Promise.all([repo.listContributions(r.id), repo.listRepayments(r.id)]);
+    const memberId = req.user.id;
+    const isParticipant = memberId === r.borrowerId || memberId === r.trustedContactId
+      || contribs.some((c) => c.contributorId === memberId)
+      || repays.some((p) => p.payerId === memberId || p.lenderId === memberId);
+    if (!isParticipant) return fail(res, 403, 'A receipt is available only to people who took part in this request');
+    const receipt = await detail(r, memberId);
+    delete receipt.payTo;
+    delete receipt.verifications;
+    res.json({ receipt });
+  });
+
   api.post('/requests/:id/contact-decision', async (req, res) => {
     const r = await visibleRequest(req, res);
     if (!r) return;
