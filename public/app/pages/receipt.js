@@ -60,10 +60,10 @@
       <article class="panel-card receipt-document" id="receipt-document">
         <header class="receipt-header"><div><p class="eyebrow">Funds For Family · Transaction record</p><h1 id="receipt-title" tabindex="-1">Request receipt</h1>
           <p class="receipt-id">Request #${esc(r.id)} · Generated ${esc(dayTime(new Date().toISOString()))}</p></div>
-          <span class="status-chip status-${r.status === 'repaid' ? 'success' : r.status === 'overdue' ? 'danger' : 'info'}">${esc(r.status)}</span></header>
+          ${window.CardUI.status(r.status)}</header>
         <section class="receipt-summary">
           <h2>${esc(r.purpose)}</h2>
-          <p class="muted">${esc(r.category || 'Personal request')} · Borrower: ${esc(name(r.borrowerId))} · Trusted contact: ${esc(name(r.trustedContactId))}</p>
+          <p class="muted">${esc(window.CardUI.categories[r.category] || 'Personal request')} · Borrower: ${esc(name(r.borrowerId))} · Trusted contact: ${esc(name(r.trustedContactId))}</p>
           <div class="metric-grid receipt-metrics">
             ${window.CardUI.metricCard('Requested', money(r.principalCents), `Repay by ${window.CardUI.dateLabel(r.repaymentDate)}`)}
             ${window.CardUI.metricCard('Confirmed contributions', money(r.totals?.confirmedCents), `${money(r.totals?.pendingCents)} pending confirmation`)}
