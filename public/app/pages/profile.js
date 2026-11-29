@@ -74,7 +74,7 @@
         <ul class="list" id="essential-emails">
           <li>Emails about a request you made, funded or were named on <span class="badge">Always on</span></li>
           <li>Emails when a payment is sent, received or not received <span class="badge">Always on</span></li>
-          <li>Emails when a repayment date changes <span class="badge">Always on</span></li>
+          <li>Essential emails about request decisions, transfers and confirmations <span class="badge">Always on</span></li>
         </ul>
       </section>
       <section class="panel-card profile-section" aria-labelledby="help-h"><h2 id="help-h">Get help</h2>
