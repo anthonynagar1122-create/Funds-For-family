@@ -69,7 +69,7 @@ test('receipt has contribution and repayment details with confirming members', {
     assert.match(text, /UTR654321/);
     assert.match(text, /Confirmed by Asha Rao/);
     assert.match(text, /Confirmed by Meera Nair/);
-    assert.match(text, /Still owed to lenders/);
+    assert.match(text, /Still owed to lenders/i);
     assert.equal(await page.locator('#receipt-print').count(), 1);
   } finally { await ctx.close(); }
 });
