@@ -46,7 +46,7 @@
         <option value="">Choose a trusted contact</option>
         ${users.map((u) => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}
       </select>
-      <p class="hint" id="h-contact">Someone you are mutually connected with. They help repay if you cannot.</p>
+      <p class="hint" id="h-contact">Someone you both follow. They stay informed, but are not responsible for repaying your request.</p>
       <p class="error" id="e-trustedContactId" role="alert"></p>
     </div>`;
   }
