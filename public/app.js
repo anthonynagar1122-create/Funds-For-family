@@ -277,7 +277,7 @@
   };
   async function renderHome() {
     show('view-home');
-    try { await HomePage.render($('#home')); } catch (err) { $('#home').innerHTML = `<p class="error" role="alert">${esc(err.message)}</p>`; }
+    try { await HomePage.render($('#home'), { me }); } catch (err) { $('#home').innerHTML = `<p class="error" role="alert">${esc(err.message)}</p>`; }
     $('#home-title')?.focus();
   }
   async function renderRequests() {
