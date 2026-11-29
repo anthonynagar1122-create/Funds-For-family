@@ -47,8 +47,8 @@
     let trust = null;
     try { trust = (await window.Api.get(`/users/${encodeURIComponent(me.id)}`)).user.trust ?? null; } catch { trust = null; }
 
-    root.innerHTML = `<h1 id="profile-heading" tabindex="-1">Profile</h1>
-      <section aria-labelledby="who-h"><h2 id="who-h">Your details</h2>
+    root.innerHTML = `<div class="page-stack profile-page"><header class="page-heading"><div><p class="eyebrow">Your account</p><h1 id="profile-heading" tabindex="-1">Profile & settings</h1><p class="lede">Manage your details, records and account preferences.</p></div><a class="btn btn-secondary" href="#/activity">View activity</a></header>
+      <section class="panel-card profile-section" aria-labelledby="who-h"><h2 id="who-h">Your details</h2>
         <div class="person" id="profile-who">${avatarHtml(me)}<span class="person-name" id="profile-name">${esc(me.name)}</span></div>
         <p class="muted">${esc(me.email)}</p>
         <form id="details-form" class="stack" novalidate>
@@ -60,11 +60,11 @@
           <button class="btn btn-primary" type="submit" id="details-save">Save details</button>
         </form>
       </section>
-      <section aria-labelledby="trust-h"><h2 id="trust-h">Trust history</h2>${trustHtml(trust)}</section>
-      <section aria-labelledby="stmt-h"><h2 id="stmt-h">Statement</h2>
+      <section class="panel-card profile-section" aria-labelledby="trust-h"><h2 id="trust-h">Trust history</h2>${trustHtml(trust)}</section>
+      <section class="panel-card profile-section" aria-labelledby="stmt-h"><h2 id="stmt-h">Statement</h2>
         <p class="muted">Everything you have borrowed and lent, to print or save.</p>
         <a class="btn btn-secondary" id="statement-link" href="#/profile/statement">Open my statement</a></section>
-      <section aria-labelledby="mail-h"><h2 id="mail-h">Email preferences</h2>
+      <section class="panel-card profile-section" aria-labelledby="mail-h"><h2 id="mail-h">Email preferences</h2>
         <div class="stack" id="email-prefs">
           <label class="check" for="pref-reminders"><input id="pref-reminders" type="checkbox"${me.emailReminders === false ? '' : ' checked'}><span>Reminders before and after a repayment date</span></label>
           <label class="check" for="pref-thanks"><input id="pref-thanks" type="checkbox"${me.emailThanks === false ? '' : ' checked'}><span>Thank-you notes from people you lent to</span></label>
@@ -77,7 +77,7 @@
           <li>Emails when a repayment date changes <span class="badge">Always on</span></li>
         </ul>
       </section>
-      <section aria-labelledby="help-h"><h2 id="help-h">Get help</h2>
+      <section class="panel-card profile-section" aria-labelledby="help-h"><h2 id="help-h">Get help</h2>
         <form id="help-form" class="stack" novalidate>
           <label for="f-help">How can we help?</label>
           <textarea id="f-help" maxlength="2000" aria-describedby="help-hint help-error"></textarea>
@@ -89,7 +89,7 @@
         <h3 id="my-help-h">Your messages</h3>
         <div id="my-help" aria-labelledby="my-help-h"><p class="muted">Loading…</p></div>
       </section>
-      <section aria-labelledby="del-h"><h2 id="del-h">Delete account</h2>
+      <section class="panel-card profile-section profile-danger" aria-labelledby="del-h"><h2 id="del-h">Delete account</h2>
         <p>This removes your name, email and UPI ID and takes you out of everyone's circle. Past payments stay in other people's records under "Former member". It cannot be undone.</p>
         <form id="delete-form" class="stack" novalidate>
           <label for="f-delete">Type DELETE to confirm</label>
@@ -98,7 +98,8 @@
           <button class="btn btn-secondary" type="submit" id="delete-go" disabled>Delete my account</button>
         </form>
       </section>
-      <section aria-label="Sign out"><button class="btn btn-secondary" type="button" id="sign-out">Sign out</button></section>`;
+      <section class="profile-signout" aria-label="Sign out"><button class="btn btn-secondary" type="button" id="sign-out">Sign out</button></section>
+    </div>`;
 
     const $ = (s) => root.querySelector(s);
 
@@ -201,15 +202,15 @@
   async function renderStatement(root, ctx = {}) {
     root.innerHTML = '<p class="muted" role="status">Loading…</p>';
     const s = await window.Api.get('/me/statement');
-    root.innerHTML = `<div class="no-print"><a href="#/profile" id="stmt-back">Back to profile</a></div>
+    root.innerHTML = `<div class="page-stack statement-page"><div class="no-print"><a href="#/profile" id="stmt-back">Back to profile</a></div>
       <h1 id="statement-heading" tabindex="-1">Statement</h1>
       <p class="muted">${esc(s.member.name)} · as of ${esc(day(s.generatedAt))}</p>
       <div class="row-actions no-print">
         <button class="btn btn-primary" type="button" id="stmt-print">Print or save as PDF</button>
         <button class="btn btn-secondary" type="button" id="stmt-share">Share summary</button></div>
       <p class="muted no-print" id="stmt-status" role="status"></p>
-      <div id="stmt-body">${tableFor(s.requests, 'Requests I made', 'stmt-req', (r) => `raised ${inr(r.raisedCents)}, paid back ${inr(r.paidBackCents)}`)}
-        ${tableFor(s.loans, 'Loans I made', 'stmt-loan', (r) => `lent ${inr(r.myLentCents)}, repaid ${inr(r.myRepaidCents)}, still owed ${inr(r.myOwedCents)}`)}</div>`;
+      <div id="stmt-body" class="statement-content panel-card">${tableFor(s.requests, 'Requests I made', 'stmt-req', (r) => `raised ${inr(r.raisedCents)}, paid back ${inr(r.paidBackCents)}`)}
+        ${tableFor(s.loans, 'Loans I made', 'stmt-loan', (r) => `lent ${inr(r.myLentCents)}, repaid ${inr(r.myRepaidCents)}, still owed ${inr(r.myOwedCents)}`)}</div></div>`;
     const status = root.querySelector('#stmt-status');
     root.querySelector('#stmt-print').addEventListener('click', () => window.print());
     root.querySelector('#stmt-share').addEventListener('click', async () => {
@@ -224,6 +225,7 @@
         status.textContent = 'Could not share or copy the summary.';
       }
     });
+    root.querySelector('#statement-heading')?.focus();
     ctx.afterRender?.();
   }
 
