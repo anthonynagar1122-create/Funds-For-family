@@ -34,7 +34,7 @@
     root.innerHTML = '<p class="muted" role="status">Loading…</p>';
     const [conn, inv] = await Promise.all([window.Api.get('/connections'), window.Api.get('/invites')]);
     root.innerHTML = `<div class="page-stack circle-page">
-      <header class="page-heading"><div><p class="eyebrow">People you trust</p><h1 id="circle-title" tabindex="-1">Your circle</h1>
+      <header class="page-heading"><div><p class="eyebrow">People you trust</p><h1 id="circle-title" tabindex="-1">Circle</h1>
         <p class="lede">Requests are shared only with people who follow each other. Add someone you know and keep your connections up to date.</p></div></header>
       <div id="circle-lists" class="circle-groups"></div>
       <section class="panel-card circle-invite" aria-labelledby="invite-h"><p class="eyebrow">Bring someone in</p><h2 id="invite-h">Invite someone</h2>
