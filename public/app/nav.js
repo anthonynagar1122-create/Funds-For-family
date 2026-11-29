@@ -1,42 +1,39 @@
 (() => {
   'use strict';
   const esc = (window.Format && window.Format.esc) || ((s) => String(s ?? ''));
-
-  // Hash router. Hashes look like #/home, #/request/12. The older #feed, #people, #activity still work.
-  const ALIASES = { '': 'home', people: 'circle', activity: 'requests', request: 'request', admin: 'workspace' };
+  const ALIASES = { '': 'home', people: 'circle', feed: 'requests', activity: 'activity', request: 'request', admin: 'workspace' };
   const renderers = new Map();
   let current = { name: 'home', params: [] };
   let onChange = null;
 
   function parse(hash) {
     const parts = String(hash || '').replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
-    const head = parts[0] || '';
-    const name = ALIASES[head] ?? head;
+    const name = ALIASES[parts[0] || ''] ?? (parts[0] || 'home');
     if (!renderers.has(name)) return { name: 'home', params: [] };
     return { name, params: parts.slice(1) };
   }
 
   function register(name, renderFn) { renderers.set(name, renderFn); }
-
   async function dispatch() {
     current = parse(location.hash);
     if (onChange) onChange(current);
     return renderers.get(current.name)(...current.params);
   }
-
   function go(hash) {
-    const h = String(hash);
-    const target = h.startsWith('#') ? h : '#/' + h;
+    const target = String(hash).startsWith('#') ? String(hash) : '#/' + String(hash);
     if (location.hash === target) return dispatch();
     location.hash = target;
     return undefined;
   }
 
-  const TAB_FOR = { home: 'home', feed: 'discover', request: 'activity', requests: 'activity', new: 'new', circle: 'circle', profile: 'profile', help: 'profile', workspace: 'workspace' };
+  const TAB_FOR = {
+    home: 'home', requests: 'requests', feed: 'requests', request: 'requests',
+    activity: 'requests', new: 'new', circle: 'circle', profile: 'profile',
+    workspace: 'workspace',
+  };
   const MEMBER_TABS = [
     { id: 'home', label: 'Home' },
-    { id: 'discover', label: 'Discover' },
-    { id: 'activity', label: 'Activity' },
+    { id: 'requests', label: 'Requests' },
     { id: 'new', label: '+ New', cls: 'tab-new' },
     { id: 'circle', label: 'Circle' },
     { id: 'profile', label: 'Profile' },
@@ -44,14 +41,18 @@
 
   function renderNav(me, route = current) {
     const nav = document.getElementById('primary-nav');
+    const desktopNew = document.getElementById('desktop-new-request');
     if (!nav) return;
+    const visible = !!me && me.welcomedAt !== null && me.termsAcceptedAt !== null;
+    nav.hidden = !visible;
+    if (desktopNew) desktopNew.hidden = !visible;
     const tabs = [...MEMBER_TABS];
-    if (me && (me.isAdmin === true || me.isVerifier === true)) tabs.push({ id: 'workspace', label: me.isAdmin ? 'Admin' : 'Verify', cls: 'tab-workspace' });
+    if (me && me.isAdmin === true) tabs.push({ id: 'workspace', label: 'Admin', cls: 'tab-workspace' });
+    else if (me && me.isVerifier === true) tabs.push({ id: 'workspace', label: 'Verify', cls: 'tab-workspace' });
     const active = TAB_FOR[route.name];
-    nav.hidden = !me || me.welcomedAt === null || me.termsAcceptedAt === null;
-    nav.innerHTML = tabs.map((t) => {
-      const href = t.id === 'discover' ? '#/feed' : t.id === 'activity' ? '#/requests' : '#/' + t.id;
-      return `<a class="tab ${t.cls || ''}" id="nav-${esc(t.id)}" href="${href}"${t.id === active ? ' aria-current="page"' : ''}>${esc(t.label)}</a>`;
+    nav.innerHTML = tabs.map((tab) => {
+      const href = tab.id === 'requests' ? '#/requests' : tab.id === 'new' ? '#/new' : tab.id === 'workspace' ? '#/workspace' : '#/' + tab.id;
+      return `<a class="tab ${tab.cls || ''}" id="nav-${esc(tab.id)}" href="${href}"${tab.id === active ? ' aria-current="page"' : ''}>${esc(tab.label)}</a>`;
     }).join('');
   }
 
