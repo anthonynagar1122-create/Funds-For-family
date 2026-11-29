@@ -342,3 +342,6 @@ body:has(#primary-nav:not([hidden])) #desktop-new-request:not([hidden]) { displa
   .request-summary, .request-detail-page .panel-card { box-shadow: none; border-color: #bbb; }
   .request-detail-page { gap: 8px; }
 }
+
+/* keep compact action controls usable */
+.btn-sm { min-height: 44px; }
