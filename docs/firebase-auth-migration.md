@@ -20,15 +20,15 @@
 
 Required public Firebase web configuration variables (set independently for Development, Preview and Production):
 
-- `FIREBASE_API_KEY`
-- `FIREBASE_AUTH_DOMAIN`
-- `FIREBASE_PROJECT_ID`
-- `FIREBASE_APP_ID`
+- `FIREBASE_apiKey`
+- `FIREBASE_authDomain`
+- `FIREBASE_projectId`
+- `FIREBASE_appId`
 
 Optional:
-- `FIREBASE_MESSAGING_SENDER_ID`
-- `FIREBASE_STORAGE_BUCKET`
-- `FIREBASE_MEASUREMENT_ID`
+- `FIREBASE_messagingSenderId`
+- `FIREBASE_storageBucket`
+- `FIREBASE_measurementId`
 
 Do not put Firebase service-account JSON or private keys in browser variables. If administrative account deletion or revocation is required server-side, use a separate server-only credential and a narrowly scoped service identity.
 
