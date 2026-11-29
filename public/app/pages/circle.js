@@ -3,7 +3,7 @@
   const esc = window.Format.esc;
   const STATE = { open: 'Open', accepted: 'Accepted', revoked: 'Revoked', expired: 'Expired', superseded: 'Superseded' };
 
-  const person = (u, action) => `<li class="person">${window.Format.avatar(u)}<span class="person-name">${esc(u.name)}</span>${action || ''}</li>`;
+  const person = (u, action) => window.CardUI.personRow(u, action || '');
   function group(title, id, users, action, emptyText) {
     return `<section class="panel-card circle-group" aria-labelledby="${id}-h"><h2 id="${id}-h">${esc(title)} (${users.length})</h2>
       ${users.length ? `<ul class="list" id="${id}">${users.map((u) => person(u, action ? action(u) : '')).join('')}</ul>` : `<p class="empty">${esc(emptyText)}</p>`}</section>`;
@@ -23,7 +23,7 @@
 
   function invitesHtml(list) {
     if (!list.length) return '<p class="empty">You have not invited anyone yet.</p>';
-    return `<ul class="list" id="my-invites">${list.map((i) => `<li class="person"><span class="person-name">${esc(i.email)}</span>
+    return `<ul class="list" id="my-invites">${list.map((i) => `<li class="person person-card"><span class="person-name">${esc(i.email)}</span>
       <span class="badge">${esc(STATE[i.state] ?? i.state)}</span>
       ${i.state === 'open' ? `<button class="btn btn-ghost" type="button" data-revoke="${esc(i.id)}" aria-label="Revoke invite for ${esc(i.email)}">Revoke</button>` : ''}</li>`).join('')}</ul>`;
   }
