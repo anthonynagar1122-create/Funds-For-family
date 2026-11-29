@@ -57,6 +57,12 @@ Mobile uses five bottom tabs (Home, Requests, + New, Circle, Profile). Desktop u
 - Invite form validates email. The one-time token is held only in memory for the immediate share/copy action; never display it as plain text, put it in the URL after the initial invite handling, or persist/cache it.
 - Show remaining monthly invite allowance, invite state and revoke only for open invites.
 
+### Receipt
+- A print-friendly request receipt is available only to the borrower, trusted contact, contributors and repayment participants.
+- The server enforces this additional participant check after the general request-visibility check.
+- Show purpose, category, borrower, trusted contact, request amount, due date, confirmed and pending contribution totals, all available contribution/repayment rows, UTR references only where the existing API permissions allow them, confirmer names/timestamps, lender-wise outstanding amounts, and generated-at time.
+- Actions: print/save as PDF and share/copy a plain-language summary. No receipt route should expose the private verifier notes or payment-target UPI IDs.
+
 ### Activity
 - Secondary ledger grouped as Borrowing, Lending, Repayments made, Repayments received, Trusted contact and Verification.
 - Every row links to a request the API says the member can see. Amount is shown only when the API supplies a member-specific amount.
@@ -100,7 +106,7 @@ All cards use the same base tokens: 12px radius, 1px border, 28px padding (24px 
 - One primary navigation destination is current at a time. On mobile there are exactly five tabs; desktop has four member links plus a clear New request action.
 - No horizontal scroll at 320, 375, 768, 1024 and 1440 pixels.
 - All member pages have one H1, accessible labels, helpful loading/error/empty states and 44px touch targets.
-- No email/UPI leakage on Home, Requests or Circle. UTR remains restricted to the relevant payer/receiver.
+- No email/UPI leakage on Home, Requests or Circle. UTR remains restricted to the relevant payer/receiver. The receipt endpoint additionally denies access to non-participants.
 - No fake balance, no app-held-money implication, no interest language, no public overdue shame.
 - Browser tests cover filter behavior, role-gated cards, one-time invite handling, server errors, keyboard access and responsive navigation.
 - Production database, production secrets, main branch and release promotion are outside this implementation task.
