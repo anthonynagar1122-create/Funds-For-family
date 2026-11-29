@@ -288,8 +288,14 @@
   Router.register('home', guarded(renderHome));
   Router.register('requests', guarded(renderRequests));
   Router.register('new', guarded(renderNew));
+  async function renderReceipt(id) {
+    show('view-receipt');
+    try { await ReceiptPage.render($('#receipt'), { id, me }); }
+    catch (err) { $('#receipt').innerHTML = `<div class="page-empty panel-card"><h1>Receipt unavailable</h1><p class="error" role="alert">${esc(err.message)}</p><a class="btn btn-secondary" href="#/home">Back home</a></div>`; }
+  }
   Router.register('activity', guarded(renderActivity));
   Router.register('request', guarded((id) => (id ? renderDetail(id) : renderRequests())));
+  Router.register('receipt', guarded((id) => (id ? renderReceipt(id) : renderRequests())));
   Router.register('circle', guarded(renderPeople));
   Router.register('profile', guarded((sub) => renderProfile(sub)));
   Router.register('workspace', guarded(renderWorkspace));
