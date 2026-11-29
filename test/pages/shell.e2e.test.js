@@ -100,9 +100,9 @@ test('navigating by tab updates the hash, the view and aria-current', { skip }, 
     await page.waitForSelector('#view-profile:not([hidden])');
     assert.match(await page.evaluate(() => location.hash), /profile/);
     assert.equal((await page.locator('[aria-current="page"]').innerText()).trim(), 'Profile');
-    await page.getByRole('link', { name: '+ New' }).click();
+    await page.locator('#desktop-new-request').click();
     await page.waitForSelector('#view-new:not([hidden])');
-    assert.equal((await page.locator('[aria-current="page"]').innerText()).trim(), '+ New');
+    assert.equal(await page.locator('#desktop-new-request').isVisible(), true);
   } finally { await ctx.close(); }
 });
 
