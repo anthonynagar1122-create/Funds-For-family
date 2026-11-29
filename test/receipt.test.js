@@ -12,6 +12,7 @@ async function makeOpenRequest(ctx) {
   await ctx.repo.setVerifier(ids.vee, true);
   await ctx.repo.setVerifier(ids.wes, true);
   const id = await startRequest(ctx.call, 'ann', 'nat');
+  await connect(ctx.call, 'lee', 'ann');
   await ctx.call('vee', 'POST', `/requests/${id}/verify`, { decision: 'approve' });
   const last = await ctx.call('wes', 'POST', `/requests/${id}/verify`, { decision: 'approve' });
   assert.equal(last.body.request.status, 'open');
