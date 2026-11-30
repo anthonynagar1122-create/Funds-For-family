@@ -32,6 +32,7 @@ test('sign-out clears member API cache while retaining public provider configura
     URL,
     fetch: async () => { throw new Error('not used'); },
   };
+  sandbox.window.caches = sandbox.caches;
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
   await sandbox.window.Api.clearSaved();
