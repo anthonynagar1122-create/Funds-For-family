@@ -41,7 +41,7 @@ Production was not migrated, queried or modified.
 - The public API config endpoint returns only the Firebase web configuration or Clerk publishable configuration; it does not return Supabase or Clerk server secrets.
 - Service-worker requests containing an Authorization bearer header bypass the shared API cache. This prevents account-specific responses such as /api/me from being stored in the shared offline cache.
 - Member deletion preserves ledger rows and numeric member references. The Firebase UID is cleared before the provider account deletion call.
-- ID-token signature and expiry verification does not check Firebase account revocation or disabled-user state on every request. A production pilot should add an Admin SDK revocation/disabled-account check or another approved short-session revocation strategy before broad rollout.
+- In addition to JWT signature and expiry verification, the server calls Firebase Auth accounts:lookup on each authenticated API request. It verifies the returned UID, verified-email state and enabled state, and compares validSince with the token auth_time to reject revoked sessions. The request is failed closed if the status lookup is unavailable. This adds one Firebase Auth network round-trip per API request; measure latency and quota during the Preview pilot.
 
 ## Tests and preview acceptance still required
 
