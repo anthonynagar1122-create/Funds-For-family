@@ -308,17 +308,157 @@
     return Router.start();
   }
 
-  // ---- Clerk sign-in ----
+  // ---- Authentication provider boot ----
   async function boot() {
     let cfg;
-    try { cfg = await fetch('/api/config').then((r) => r.json()); }
-    catch (err) {
-      // Offline: open from the last saved view. No sign-in widget is available without the network.
-      try { await loadUsers(); route(); } catch { show('signed-out'); toast('You are offline.'); }
+    try {
+      cfg = await fetch('/api/config', { credentials: 'same-origin' }).then((r) => {
+        if (!r.ok) throw new Error('Application configuration is unavailable');
+        return r.json();
+      });
+    } catch {
+      show('signed-out');
+      $('#auth-slot').textContent = 'Sign-in configuration could not be loaded. Check your connection and reload.';
       return;
     }
-    if (!cfg.clerkPublishableKey) { $('#auth-slot').textContent = 'Sign-in is not configured.'; show('signed-out'); return; }
-    // Live keys reach Clerk through the same-origin proxy; development keys do not need it.
+
+    if (cfg.authProvider === 'firebase') {
+      await bootFirebase(cfg);
+      return;
+    }
+    await bootClerk(cfg);
+  }
+
+  function showFirebaseNotice(message, verification = false) {
+    const notice = $('#firebase-auth-notice');
+    notice.textContent = message;
+    notice.hidden = !message;
+    $('#firebase-verification-actions').hidden = !verification;
+  }
+
+  async function bootFirebase(cfg) {
+    if (!cfg.firebaseConfig || !window.AuthProvider) {
+      $('#auth-slot').textContent = 'Firebase sign-in is not configured correctly.';
+      show('signed-out');
+      return;
+    }
+    await window.AuthProvider.init(cfg.firebaseConfig);
+    $('#sign-in').hidden = true;
+    $('#firebase-auth').hidden = false;
+
+    const mountAuth = () => {
+      const current = window.AuthProvider.currentUser();
+      $('#auth-slot').innerHTML = current
+        ? '<button class="btn btn-secondary" id="firebase-sign-out" type="button">Sign out</button>'
+        : '';
+      $('#firebase-sign-out')?.addEventListener('click', () => window.AuthProvider.signOut().catch(() => {
+        showFirebaseNotice('Could not sign out. Check your connection and try again.');
+      }));
+    };
+
+    const displayError = (err) => showFirebaseNotice(window.AuthProvider.friendlyError(err));
+    $('#firebase-login-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const email = $('#firebase-email').value.trim();
+      const password = $('#firebase-password').value;
+      try {
+        showFirebaseNotice('Signing in…');
+        await window.AuthProvider.signInEmail(email, password);
+      } catch (err) { displayError(err); }
+    });
+    $('#firebase-create-account').addEventListener('click', async () => {
+      try {
+        const email = $('#firebase-email').value.trim();
+        const password = $('#firebase-password').value;
+        if (!email || !password) return showFirebaseNotice('Enter your email address and a password first.');
+        showFirebaseNotice('Creating your account…');
+        await window.AuthProvider.createAccount(email, password);
+        showFirebaseNotice('Check your inbox and verify your email address. Then return here and choose “I have verified my email”.', true);
+      } catch (err) { displayError(err); }
+    });
+    $('#firebase-google-signin').addEventListener('click', async () => {
+      try { showFirebaseNotice('Opening Google sign-in…'); await window.AuthProvider.signInGoogle(); }
+      catch (err) { displayError(err); }
+    });
+    $('#firebase-reset-password').addEventListener('click', async () => {
+      try {
+        const email = $('#firebase-email').value.trim();
+        if (!email) return showFirebaseNotice('Enter your email address first.');
+        await window.AuthProvider.resetPassword(email);
+        showFirebaseNotice('Password reset instructions have been sent when an account exists for this address.');
+      } catch (err) { displayError(err); }
+    });
+    $('#firebase-resend-verification').addEventListener('click', async () => {
+      try {
+        await window.AuthProvider.sendVerification();
+        showFirebaseNotice('Verification email sent. Check your inbox and spam folder.', true);
+      } catch (err) { displayError(err); }
+    });
+    $('#firebase-check-verification').addEventListener('click', async () => {
+      try {
+        const user = await window.AuthProvider.reload();
+        if (!user?.emailVerified) return showFirebaseNotice('Your email is not verified yet. Open the verification link in your inbox, then try again.', true);
+        await user.getIdToken(true);
+        await refresh();
+      } catch (err) { displayError(err); }
+    });
+
+    // Firebase authentication state is the browser session; every API call carries its ID token.
+    // Coalesce auth-state changes so only one /me request runs at a time.
+    let inFlight = null;
+    let again = false;
+    const refreshOnce = async (user) => {
+      mountAuth();
+      if (!user) {
+        me = null;
+        Api.clearSaved().catch(() => {});
+        show('signed-out');
+        showFirebaseNotice('');
+        return;
+      }
+      if (!user.emailVerified) {
+        me = null;
+        show('signed-out');
+        showFirebaseNotice('Verify your email address before continuing. You can resend the verification email below.', true);
+        return;
+      }
+      try {
+        await loadUsers();
+        await route();
+        showFirebaseNotice('');
+      } catch (err) {
+        if (err.code === 'invite_only') { me = null; show('view-not-invited'); return; }
+        if (err.code === 'email_unverified') {
+          me = null;
+          show('signed-out');
+          showFirebaseNotice('Verify your email address before continuing.', true);
+          return;
+        }
+        toast(err.message);
+      }
+    };
+    const refresh = () => {
+      if (inFlight) { again = true; return inFlight; }
+      inFlight = (async () => {
+        try {
+          do {
+            again = false;
+            await refreshOnce(window.AuthProvider.currentUser());
+          } while (again);
+        } finally { inFlight = null; }
+      })();
+      return inFlight;
+    };
+    window.AuthProvider.onAuthStateChanged(() => refresh());
+    await refresh();
+  }
+
+  async function bootClerk(cfg) {
+    if (!cfg.clerkPublishableKey || !window.Clerk) {
+      $('#auth-slot').textContent = 'Clerk sign-in is not configured.';
+      show('signed-out');
+      return;
+    }
     const clerk = new window.Clerk(cfg.clerkPublishableKey, cfg.clerkProxyUrl ? { proxyUrl: cfg.clerkProxyUrl } : undefined);
     await clerk.load();
     clerkInstance = clerk;
@@ -330,9 +470,6 @@
         $('#top-sign-in').addEventListener('click', () => clerk.openSignIn());
       }
     };
-    // One refresh at a time. Clerk calls the listener as soon as it is added (and again on every sign-in
-    // change), so overlapping calls are coalesced: a call that arrives while one is running schedules a single
-    // re-run afterwards and shares its promise. /me is never fetched twice at once.
     let inFlight = null;
     let again = false;
     const refreshOnce = async () => {
@@ -357,10 +494,17 @@
     await refresh();
   }
 
-  const wait = () => new Promise((resolve) => {
+  const waitForClerk = () => new Promise((resolve) => {
     if (window.Clerk) return resolve();
     const t = setInterval(() => { if (window.Clerk) { clearInterval(t); resolve(); } }, 50);
     setTimeout(() => { clearInterval(t); resolve(); }, 10000);
   });
-  wait().then(boot).catch((err) => { $('#auth-slot').textContent = 'Could not load sign-in.'; console.error(err); show('signed-out'); });
+  fetch('/api/config', { credentials: 'same-origin' })
+    .then((r) => r.ok ? r.json() : Promise.reject(new Error('config unavailable')))
+    .then((cfg) => cfg.authProvider === 'firebase' ? boot() : waitForClerk().then(boot))
+    .catch((err) => {
+      $('#auth-slot').textContent = 'Could not load sign-in.';
+      console.error(err);
+      show('signed-out');
+    });
 })();
