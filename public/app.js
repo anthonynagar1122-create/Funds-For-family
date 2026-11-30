@@ -322,6 +322,26 @@
     await bootClerk(cfg);
   }
 
+  let firebaseScriptsPromise = null;
+  function loadScriptOnce(src) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = src;
+      script.async = true;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error('Firebase sign-in could not load. Check your connection and reload.'));
+      document.head.append(script);
+    });
+  }
+  function loadFirebaseScripts() {
+    if (!firebaseScriptsPromise) {
+      firebaseScriptsPromise = loadScriptOnce('https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js')
+        .then(() => loadScriptOnce('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js'))
+        .then(() => loadScriptOnce('/app/firebase-auth.js'));
+    }
+    return firebaseScriptsPromise;
+  }
+
   function showFirebaseNotice(message, verification = false) {
     const notice = $('#firebase-auth-notice');
     notice.textContent = message;
@@ -330,6 +350,7 @@
   }
 
   async function bootFirebase(cfg) {
+    await loadFirebaseScripts();
     if (!cfg.firebaseConfig || !window.AuthProvider) {
       $('#auth-slot').textContent = 'Firebase sign-in is not configured correctly.';
       show('signed-out');
