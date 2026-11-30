@@ -32,6 +32,7 @@ function createFirebaseTokenVerifier({ projectId, fetchImpl = globalThis.fetch, 
   let cachedKeys = null;
   let cacheExpiresAt = 0;
   let keysRequest = null;
+  let lastUnknownKidRefreshAt = 0;
 
   async function loadKeys(force = false) {
     const current = now();
@@ -90,7 +91,14 @@ function createFirebaseTokenVerifier({ projectId, fetchImpl = globalThis.fetch, 
     }
 
     let keys = await loadKeys();
-    if (!keys[header.kid]) keys = await loadKeys(true);
+    if (!keys[header.kid]) {
+      // Unknown kid values are untrusted input. Throttle forced certificate refreshes to
+      // prevent a stream of bogus JWTs from turning verification into an outbound-request DoS.
+      if (current - lastUnknownKidRefreshAt >= 60) {
+        lastUnknownKidRefreshAt = current;
+        keys = await loadKeys(true);
+      }
+    }
     const pem = keys[header.kid];
     if (typeof pem !== 'string' || !pem.includes('-----BEGIN')) throw new FirebaseAuthError();
 
