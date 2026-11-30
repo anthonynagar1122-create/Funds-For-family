@@ -17,7 +17,7 @@ function hasFirebaseWebConfig(env) {
 }
 
 function resolveAuthProvider(env) {
-  const requested = String(env.AUTH_PROVIDER || 'auto').trim().toLowerCase();
+  const requested = String(env.AUTH_PROVIDER || 'clerk').trim().toLowerCase();
   if (requested === 'firebase' || requested === 'clerk') return requested;
   // Auto mode enables Firebase only when the full browser config is present. This lets
   // Development/Preview migrate independently while Production continues using Clerk.
