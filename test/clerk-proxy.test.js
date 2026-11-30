@@ -56,6 +56,7 @@ test('Firebase config is exposed only when explicitly selected and never exposes
     SUPABASE_SECRET_KEY: 'sb_secret_TESTVALUE_0123456789',
     AUTH_PROVIDER: 'firebase',
     FIREBASE_apiKey: 'firebase-public-key',
+    FIREBASE_SERVER_API_KEY: 'firebase-server-only-test-key',
     FIREBASE_authDomain: 'funds-for-family-test.firebaseapp.com',
     FIREBASE_projectId: 'funds-for-family-test',
     FIREBASE_appId: '1:123456789:web:test-app-id',
@@ -67,7 +68,7 @@ test('Firebase config is exposed only when explicitly selected and never exposes
   assert.equal(body.authProvider, 'firebase');
   assert.equal(body.firebaseConfig.projectId, 'funds-for-family-test');
   assert.equal(body.firebaseConfig.apiKey, 'firebase-public-key');
-  assert.doesNotMatch(r.text, /sb_secret_TESTVALUE_0123456789|CLERK_SECRET_KEY/);
+  assert.doesNotMatch(r.text, /sb_secret_TESTVALUE_0123456789|firebase-server-only-test-key|CLERK_SECRET_KEY/);
 });
 
 test('Firebase provider returns 401 for missing or malformed bearer tokens', async () => {
