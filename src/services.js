@@ -1,15 +1,15 @@
 'use strict';
-// Production wiring: Clerk (identity), Resend (email), Supabase (data). Used by server.js and api/index.js.
+// Production wiring: Firebase or Clerk (identity), Resend (email), Supabase (data).
 const express = require('express');
 const { clerkMiddleware, getAuth, createClerkClient } = require('@clerk/express');
 const { Resend } = require('resend');
 const { createApp } = require('./app');
 const { createSupabaseRepo } = require('./supabase-repo');
+const { createFirebaseTokenVerifier, createFirebaseAccountDeleter } = require('./firebase-auth');
 const config = require('./config');
 
 /**
- * Clerk user -> app identity. The email is trusted (owner admission, email-matched invites) only when Clerk
- * has verified it; otherwise it is null.
+ * Clerk user -> app identity. The email is trusted only when Clerk marks it verified.
  */
 function identityFromClerkUser(u) {
   const name = [u.firstName, u.lastName].filter(Boolean).join(' ') || u.username || 'Member';
@@ -19,21 +19,48 @@ function identityFromClerkUser(u) {
   return { clerkId: u.id, name, email, avatarUrl: u.imageUrl || null };
 }
 
+function bearerToken(req) {
+  const value = req.headers.authorization;
+  const match = typeof value === 'string' && /^Bearer\s+(\S+)$/i.exec(value);
+  return match ? match[1] : null;
+}
+
 function buildProductionApp(env = process.env) {
-  // Every entry point (server.js and api/index.js) passes through here, so the same checks always run.
+  // Every entry point (server.js and api/index.js) passes through here.
   const problems = [...config.validateServerConfig(env), ...config.isolationProblems(env)];
-  if (problems.length) throw new Error(`Configuration incomplete: ${problems.join('; ')}`);
+  if (problems.length) throw new Error(\`Configuration incomplete: \${problems.join('; ')}\`);
+  const provider = config.resolveAuthProvider(env);
   const repo = createSupabaseRepo({ url: env.SUPABASE_URL, serviceRoleKey: config.resolveSupabaseKey(env).value });
 
-  // An explicit client built from this configuration, not from the process environment.
-  const clerk = createClerkClient({ secretKey: env.CLERK_SECRET_KEY, publishableKey: env.CLERK_PUBLISHABLE_KEY });
-
-  const identify = async (req) => {
-    const { userId } = getAuth(req);
-    if (!userId) return null;
-    const u = await clerk.users.getUser(userId);
-    return identityFromClerkUser(u);
-  };
+  let identify;
+  let deleteClerkUser = async () => {};
+  let deleteFirebaseUser = async () => {};
+  let clerk = null;
+  if (provider === 'firebase') {
+    const verifyIdToken = createFirebaseTokenVerifier({ projectId: env.FIREBASE_projectId });
+    deleteFirebaseUser = createFirebaseAccountDeleter({ apiKey: env.FIREBASE_apiKey });
+    identify = async (req) => {
+      const idToken = bearerToken(req);
+      if (!idToken) return null;
+      const token = await verifyIdToken(idToken);
+      return {
+        firebaseUid: token.uid || token.sub,
+        idToken,
+        name: token.name || 'Member',
+        email: token.email,
+        avatarUrl: token.picture || null,
+      };
+    };
+  } else {
+    clerk = createClerkClient({ secretKey: env.CLERK_SECRET_KEY, publishableKey: env.CLERK_PUBLISHABLE_KEY });
+    identify = async (req) => {
+      const { userId } = getAuth(req);
+      if (!userId) return null;
+      const u = await clerk.users.getUser(userId);
+      return identityFromClerkUser(u);
+    };
+    deleteClerkUser = async (clerkId) => { await clerk.users.deleteUser(clerkId); };
+  }
 
   const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
   const from = env.EMAIL_FROM || 'Funds For Family <no-reply@example.invalid>';
@@ -47,7 +74,8 @@ function buildProductionApp(env = process.env) {
     repo,
     identify,
     mailer,
-    deleteClerkUser: async (clerkId) => { await clerk.users.deleteUser(clerkId); },
+    deleteClerkUser,
+    deleteFirebaseUser,
     ownerEmail: env.OWNER_EMAIL || '',
     appUrl: env.APP_URL || 'http://localhost:3000',
     requiredApprovals: env.REQUIRED_APPROVALS ? Number(env.REQUIRED_APPROVALS) : undefined,
@@ -55,21 +83,31 @@ function buildProductionApp(env = process.env) {
 
   const root = express();
   root.disable('x-powered-by');
-  // Clerk's built-in Frontend API proxy. Mounted before every route, so proxy requests never reach our JSON parser.
-  // Live keys are served through the proxy on this domain. Development keys talk to Clerk directly.
-  const isLive = /^pk_live_/.test(env.CLERK_PUBLISHABLE_KEY || '');
-  root.use(clerkMiddleware({
-    publishableKey: env.CLERK_PUBLISHABLE_KEY,
-    secretKey: env.CLERK_SECRET_KEY,
-    frontendApiProxy: { enabled: isLive },
-  }));
-  root.get('/api/config', (_req, res) => res.json({
-    clerkPublishableKey: env.CLERK_PUBLISHABLE_KEY || null,
-    clerkProxyUrl: isLive ? '/__clerk' : null,
-  }));
+  let clerkProxyUrl = null;
+  if (provider === 'clerk') {
+    // Clerk's built-in Frontend API proxy is enabled only for live keys.
+    const isLive = /^pk_live_/.test(env.CLERK_PUBLISHABLE_KEY || '');
+    root.use(clerkMiddleware({
+      publishableKey: env.CLERK_PUBLISHABLE_KEY,
+      secretKey: env.CLERK_SECRET_KEY,
+      frontendApiProxy: { enabled: isLive },
+    }));
+    clerkProxyUrl = isLive ? '/__clerk' : null;
+  }
+
+  root.get('/api/config', (_req, res) => {
+    if (provider === 'firebase') {
+      return res.json({ authProvider: 'firebase', firebaseConfig: config.firebaseWebConfig(env) });
+    }
+    return res.json({
+      authProvider: 'clerk',
+      clerkPublishableKey: env.CLERK_PUBLISHABLE_KEY || null,
+      clerkProxyUrl,
+    });
+  });
   root.use(api);
   root.use(express.static(require('path').join(__dirname, '..', 'public')));
   return root;
 }
 
-module.exports = { buildProductionApp, identityFromClerkUser };
+module.exports = { buildProductionApp, identityFromClerkUser, bearerToken };
