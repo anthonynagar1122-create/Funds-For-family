@@ -28,6 +28,27 @@
       <h1>Help family and friends, with purpose and trust.</h1>
       <p class="lede">Request a small amount, have its purpose verified by a team, and let people in your circle fund it. Repay on the due date.</p>
       <button class="btn btn-primary" id="sign-in" type="button">Sign in to continue</button>
+      <section id="firebase-auth" class="firebase-auth" hidden aria-labelledby="firebase-auth-title">
+        <h2 id="firebase-auth-title">Sign in to your account</h2>
+        <p class="muted">Use your email and password, or continue with Google.</p>
+        <form id="firebase-login-form" novalidate>
+          <label for="firebase-email">Email address</label>
+          <input id="firebase-email" name="email" type="email" autocomplete="email" required maxlength="254">
+          <label for="firebase-password">Password</label>
+          <input id="firebase-password" name="password" type="password" autocomplete="current-password" minlength="6" required>
+          <button class="btn btn-primary" id="firebase-email-signin" type="submit">Sign in with email</button>
+        </form>
+        <div class="firebase-auth-actions">
+          <button class="btn btn-secondary" id="firebase-create-account" type="button">Create account</button>
+          <button class="btn btn-secondary" id="firebase-google-signin" type="button">Continue with Google</button>
+          <button class="btn btn-quiet" id="firebase-reset-password" type="button">Forgot password?</button>
+        </div>
+        <p id="firebase-auth-notice" role="status" aria-live="polite" hidden></p>
+        <div id="firebase-verification-actions" class="firebase-auth-actions" hidden>
+          <button class="btn btn-secondary" id="firebase-resend-verification" type="button">Resend verification email</button>
+          <button class="btn btn-primary" id="firebase-check-verification" type="button">I have verified my email</button>
+        </div>
+      </section>
     </section>
 
     <section id="view-home" hidden aria-label="Home"><div id="home"></div></section>
@@ -75,6 +96,9 @@
 
     <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
   </main>
+  <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js" defer></script>
+  <script src="/app/firebase-auth.js" defer></script>
   <script src="/app/money.js"></script>
   <script src="/app/format.js"></script>
   <script src="/app/api.js"></script>
