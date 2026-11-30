@@ -168,3 +168,33 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 }
 @media print {body.member-app{ background: #fff !important; }body.member-app .topbar, body.member-app #primary-nav, body.member-app #auth-slot, body.member-app .receipt-toolbar{ display: none !important; }body.member-app main{ max-width: none; padding: 0; margin: 0; }body.member-app .receipt-page{ display: block; }body.member-app .receipt-document{ border: 0; box-shadow: none; padding: 0; gap: 14px; }body.member-app .receipt-table{ font-size: 9pt; }body.member-app .receipt-table th, body.member-app .receipt-table td{ padding: 6px; }body.member-app .receipt-table tr{ break-inside: avoid; }
 }
+
+
+/* Firebase sign-in: keep the member authentication surface compact and mobile friendly. */
+body.member-app .firebase-auth {
+  width: min(100%, 30rem);
+  margin-top: 1.25rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line, #dce5df);
+  border-radius: 1rem;
+  background: var(--surface, #fff);
+}
+body.member-app .firebase-auth h2 { margin: 0 0 .35rem; font-size: 1.15rem; }
+body.member-app .firebase-auth form { display: grid; gap: .55rem; margin-top: 1rem; }
+body.member-app .firebase-auth label { font-size: .875rem; font-weight: 600; }
+body.member-app .firebase-auth input {
+  width: 100%; min-height: 2.75rem; padding: .65rem .75rem;
+  border: 1px solid var(--line, #dce5df); border-radius: .65rem;
+  color: inherit; background: var(--surface, #fff); font: inherit;
+}
+body.member-app .firebase-auth-actions {
+  display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .75rem;
+}
+body.member-app #firebase-auth-notice {
+  margin: .9rem 0 0; padding: .7rem .8rem; border-radius: .65rem;
+  background: var(--surface-muted, #f4f7f5); font-size: .9rem;
+}
+@media (max-width: 480px) {
+  body.member-app .firebase-auth { padding: 1rem; }
+  body.member-app .firebase-auth-actions > .btn { flex: 1 1 100%; }
+}
