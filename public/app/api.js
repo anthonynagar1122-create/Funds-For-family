@@ -44,7 +44,11 @@
       if (!('caches' in window)) return;
       for (const k of await caches.keys()) {
         const c = await caches.open(k);
-        for (const r of await c.keys()) if (new URL(r.url).pathname.startsWith('/api/')) await c.delete(r);
+        for (const r of await c.keys()) {
+          const pathname = new URL(r.url).pathname;
+          // Public provider config contains no session data; retain it so the app can boot offline after sign-out.
+          if (pathname.startsWith('/api/') && pathname !== '/api/config') await c.delete(r);
+        }
       }
     },
   };
