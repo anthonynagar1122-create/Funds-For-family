@@ -161,7 +161,7 @@ test('Firebase account status check confirms UID, verified email, enabled state 
     auth_time: NOW - 60,
   };
   await check('verified-id-token', claims);
-  assert.match(request.url, /accounts:lookup\\?key=public-api-key/);
+  assert.match(request.url, /accounts:lookup\?key=public-api-key/);
   assert.equal(JSON.parse(request.options.body).idToken, 'verified-id-token');
 });
 
