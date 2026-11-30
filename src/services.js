@@ -42,7 +42,12 @@ function buildProductionApp(env = process.env) {
     identify = async (req) => {
       const idToken = bearerToken(req);
       if (!idToken) return null;
-      const token = await verifyIdToken(idToken);
+      let token;
+      try { token = await verifyIdToken(idToken); }
+      catch (err) {
+        if (err?.code === 'auth/invalid-id-token') return null;
+        throw err;
+      }
       return {
         firebaseUid: token.uid || token.sub,
         idToken,
