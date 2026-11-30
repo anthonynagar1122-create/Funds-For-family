@@ -83,6 +83,8 @@ function createFirebaseTokenVerifier({ projectId, fetchImpl = globalThis.fetch, 
       || claims.iat > current + CLOCK_SKEW_SECONDS
       || claims.auth_time > current + CLOCK_SKEW_SECONDS
       || claims.exp <= claims.iat
+      || claims.exp - claims.iat > 3600 + CLOCK_SKEW_SECONDS
+      || claims.auth_time > claims.iat + CLOCK_SKEW_SECONDS
       || (claims.nbf !== undefined && (!Number.isFinite(claims.nbf) || claims.nbf > current + CLOCK_SKEW_SECONDS))) {
       throw new FirebaseAuthError();
     }
@@ -94,7 +96,9 @@ function createFirebaseTokenVerifier({ projectId, fetchImpl = globalThis.fetch, 
 
     let signatureValid = false;
     try {
-      const publicKey = crypto.createPublicKey(pem);
+      const publicKey = pem.includes('-----BEGIN CERTIFICATE-----')
+        ? new crypto.X509Certificate(pem).publicKey
+        : crypto.createPublicKey(pem);
       signatureValid = crypto.verify(
         'RSA-SHA256',
         Buffer.from(parts[0] + '.' + parts[1]),
