@@ -38,8 +38,9 @@ function buildProductionApp(env = process.env) {
   let clerk = null;
   if (provider === 'firebase') {
     const verifyIdToken = createFirebaseTokenVerifier({ projectId: env.FIREBASE_projectId });
-    const verifyAccountStatus = createFirebaseAccountStatusVerifier({ apiKey: env.FIREBASE_apiKey });
-    deleteFirebaseUser = createFirebaseAccountDeleter({ apiKey: env.FIREBASE_apiKey });
+    const firebaseServerApiKey = env.FIREBASE_SERVER_API_KEY || env.FIREBASE_apiKey;
+    const verifyAccountStatus = createFirebaseAccountStatusVerifier({ apiKey: firebaseServerApiKey });
+    deleteFirebaseUser = createFirebaseAccountDeleter({ apiKey: firebaseServerApiKey });
     identify = async (req) => {
       const idToken = bearerToken(req);
       if (!idToken) return null;
