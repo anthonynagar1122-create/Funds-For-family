@@ -133,6 +133,50 @@ function createFirebaseTokenVerifier({ projectId, fetchImpl = globalThis.fetch, 
   };
 }
 
+function createFirebaseAccountStatusVerifier({ apiKey, fetchImpl = globalThis.fetch }) {
+  if (!apiKey || typeof fetchImpl !== 'function') {
+    throw new Error('Firebase account status verifier requires a Web API key and fetch');
+  }
+  return async function verifyFirebaseAccountStatus(idToken, claims) {
+    let response;
+    try {
+      response = await fetchImpl(
+        'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(apiKey),
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ idToken }),
+          ...(typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+            ? { signal: AbortSignal.timeout(5000) } : {}),
+        },
+      );
+    } catch {
+      throw new Error('Firebase account status service is unavailable');
+    }
+
+    let data = null;
+    try { data = await response.json(); } catch { /* handled below */ }
+    if (!response || !response.ok) {
+      const code = String(data?.error?.message || '');
+      if (/INVALID_ID_TOKEN|USER_NOT_FOUND|USER_DISABLED/.test(code)) throw new FirebaseAuthError();
+      throw new Error('Firebase account status service is unavailable');
+    }
+    const users = data?.users;
+    if (!Array.isArray(users) || users.length !== 1) throw new FirebaseAuthError();
+    const user = users[0];
+    const validSince = Number(user.validSince);
+    if (user.localId !== claims.sub
+      || user.disabled === true
+      || user.emailVerified !== true
+      || !Number.isFinite(validSince)
+      || validSince > claims.auth_time
+      || (claims.email && user.email !== claims.email)) {
+      throw new FirebaseAuthError();
+    }
+    return user;
+  };
+}
+
 function createFirebaseAccountDeleter({ apiKey, fetchImpl = globalThis.fetch }) {
   if (!apiKey || typeof fetchImpl !== 'function') throw new Error('Firebase account deletion requires a Web API key and fetch');
   return async function deleteFirebaseAccount(idToken) {
@@ -162,5 +206,6 @@ module.exports = {
   FIREBASE_CERT_URL,
   FirebaseAuthError,
   createFirebaseTokenVerifier,
+  createFirebaseAccountStatusVerifier,
   createFirebaseAccountDeleter,
 };
