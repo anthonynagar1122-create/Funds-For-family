@@ -207,9 +207,9 @@ test('secrets: environment files are git-ignored', () => {
 
 test('secrets: the only Clerk key the browser receives is the publishable key', () => {
   const services = fs.readFileSync(path.join(ROOT, 'src', 'services.js'), 'utf8');
-  const config = services.match(/root\.get\('\/api\/config'[\s\S]*?\);/)[0];
-  assert.match(config, /clerkPublishableKey/);
-  assert.doesNotMatch(config, /CLERK_SECRET_KEY|SERVICE_ROLE/);
+  assert.match(services, /clerkPublishableKey:\s*env\.CLERK_PUBLISHABLE_KEY/);
+  assert.match(services, /firebaseConfig:\s*config\.firebaseWebConfig\(env\)/);
+  assert.doesNotMatch(services.match(/root\.get\('\/api\/config'[\s\S]*?\n  \}\);/)[0], /CLERK_SECRET_KEY|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY/);
 });
 
 // ---------- Configuration and hygiene ----------
