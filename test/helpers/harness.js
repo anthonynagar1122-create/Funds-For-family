@@ -22,6 +22,13 @@ async function setup({ admitAll = true, ownerEmail = '', now = DEFAULT_NOW, repo
     identify: async (req) => {
       const name = req.headers['x-test-user'];
       if (!name) return null;
+      if (name.startsWith('firebase:')) {
+        const uid = name.slice('firebase:'.length);
+        return {
+          firebaseUid: uid, idToken: 'test-firebase-id-token', name: uid || 'Firebase Member',
+          email: req.headers['x-test-no-email'] ? null : (req.headers['x-test-email'] || `${uid}@example.com`),
+        };
+      }
       if (req.headers['x-test-no-email']) return { clerkId: `clerk_${name}`, name, email: null };
       return { clerkId: `clerk_${name}`, name, email: req.headers['x-test-email'] || `${name}@example.com` };
     },
