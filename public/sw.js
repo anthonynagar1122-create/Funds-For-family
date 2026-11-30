@@ -5,10 +5,10 @@
 //  - API: network-first with last-saved fallback, ONLY for the allow-list below.
 //  - Never cached: /api/admin*, /api/invites*, any request carrying an invite token, any other API path.
 // Bump CACHE_VERSION on each release; older caches are deleted on activate.
-const CACHE_VERSION = 'ff-v9';
+const CACHE_VERSION = 'ff-v10';
 const SHELL_FILES = [
   '/app/', '/app/index.html', '/styles.css', '/app.js',
-  '/app/money.js', '/app/format.js', '/app/api.js', '/app/nav.js', '/app/card-model.js', '/app/cards.js',
+  '/app/money.js', '/app/format.js', '/app/api.js', '/app/firebase-auth.js', '/app/nav.js', '/app/card-model.js', '/app/cards.js',
   '/app/pages/welcome.js', '/app/pages/home.js', '/app/pages/requests.js', '/app/pages/activity.js', '/app/pages/receipt.js', '/app/pages/new-request.js', '/app/pages/request.js', '/app/pages/circle.js', '/app/pages/profile.js', '/vendor/qr.js',
   '/icons/icon-192.png', '/icons/icon-512.png', '/manifest.webmanifest',
 ];
@@ -22,6 +22,8 @@ function shouldHandle(request) {
   if (url.origin !== self.location.origin) return null;
   const p = url.pathname;
   if (p.startsWith('/api/')) {
+    // Authenticated Firebase responses are identity-specific: never place bearer-token requests in a shared SW cache.
+    if (request.headers.has('authorization')) return null;
     if (API_DENY_PREFIXES.some((d) => p === d || p.startsWith(d + '/'))) return null;
     if (TOKEN_HEADERS.some((h) => request.headers.has(h))) return null;
     if (url.search || !API_ALLOW.includes(p)) return null;
