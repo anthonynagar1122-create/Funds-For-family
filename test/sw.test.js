@@ -25,7 +25,7 @@ test('sw.js declares a versioned cache', () => {
 
 test('API allow-list is exactly home, feed, me, activity', () => {
   const { API_ALLOW } = load();
-  assert.deepEqual([...API_ALLOW].sort(), ['/api/activity', '/api/feed', '/api/home', '/api/me']);
+  assert.deepEqual([...API_ALLOW].sort(), ['/api/activity', '/api/config', '/api/feed', '/api/home', '/api/me']);
 });
 
 test('deny-list covers admin and invites', () => {
@@ -46,6 +46,7 @@ test('shouldHandle: only GET; never mutations, admin, invites or token-bearing r
   const { shouldHandle } = load();
   const req = (method, url, headers = {}) => ({ method, url: `http://x.test${url}`, headers: new Headers(headers) });
   assert.equal(shouldHandle(req('GET', '/api/feed')).kind, 'api');
+  assert.equal(shouldHandle(req('GET', '/api/config')).kind, 'api', 'public provider config is cached for offline boot');
   assert.equal(shouldHandle(req('GET', '/api/me', { authorization: 'Bearer firebase-id-token' })), null,
     'Firebase bearer-token responses must never enter a shared offline cache');
   assert.equal(shouldHandle(req('GET', '/api/home')).kind, 'api');
