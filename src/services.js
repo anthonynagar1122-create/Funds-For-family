@@ -28,7 +28,7 @@ function bearerToken(req) {
 function buildProductionApp(env = process.env) {
   // Every entry point (server.js and api/index.js) passes through here.
   const problems = [...config.validateServerConfig(env), ...config.isolationProblems(env)];
-  if (problems.length) throw new Error(\`Configuration incomplete: \${problems.join('; ')}\`);
+  if (problems.length) throw new Error(`Configuration incomplete: ${problems.join('; ')}`);
   const provider = config.resolveAuthProvider(env);
   const repo = createSupabaseRepo({ url: env.SUPABASE_URL, serviceRoleKey: config.resolveSupabaseKey(env).value });
 
