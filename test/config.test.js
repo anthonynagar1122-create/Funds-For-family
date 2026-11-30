@@ -112,7 +112,7 @@ test('Clerk remains the default provider until Firebase is explicitly enabled', 
 test('Firebase provider needs all four public web configuration values', () => {
   const problems = cfg.validateServerConfig({
     AUTH_PROVIDER: 'firebase',
-    SUPABASE_URL: \`https://\${STAGING_REF}.supabase.co\`,
+    SUPABASE_URL: `https://${STAGING_REF}.supabase.co`,
     SUPABASE_SECRET_KEY: SECRET,
     FIREBASE_apiKey: 'api-key',
     FIREBASE_authDomain: 'example.firebaseapp.com',
@@ -145,7 +145,7 @@ test('Firebase provider exposes only client configuration fields', () => {
 test('invalid auth provider value fails configuration validation', () => {
   const problems = cfg.validateServerConfig({
     AUTH_PROVIDER: 'unknown',
-    SUPABASE_URL: \`https://\${STAGING_REF}.supabase.co\`,
+    SUPABASE_URL: `https://${STAGING_REF}.supabase.co`,
     SUPABASE_SECRET_KEY: SECRET,
   });
   assert.ok(problems.some((p) => p.includes('AUTH_PROVIDER')));
