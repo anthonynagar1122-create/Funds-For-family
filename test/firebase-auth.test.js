@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { createFirebaseTokenVerifier, createFirebaseAccountDeleter } = require('../src/firebase-auth');
+const { createFirebaseTokenVerifier, createFirebaseAccountStatusVerifier, createFirebaseAccountDeleter } = require('../src/firebase-auth');
 
 const NOW = 1796040000;
 const projectId = 'funds-for-family-test';
@@ -133,4 +133,65 @@ test('Firebase account deletion reports failures without treating them as succes
     }),
   });
   await assert.rejects(() => remove('id-token-value'), /was not confirmed/);
+});
+
+test('Firebase account status check confirms UID, verified email, enabled state and validSince', async () => {
+  let request;
+  const check = createFirebaseAccountStatusVerifier({
+    apiKey: 'public-api-key',
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return {
+        ok: true,
+        json: async () => ({
+          users: [{
+            localId: 'firebase-user-001',
+            email: 'member@example.com',
+            emailVerified: true,
+            disabled: false,
+            validSince: String(NOW - 120),
+          }],
+        }),
+      };
+    },
+  });
+  const claims = {
+    sub: 'firebase-user-001',
+    email: 'member@example.com',
+    auth_time: NOW - 60,
+  };
+  await check('verified-id-token', claims);
+  assert.match(request.url, /accounts:lookup\\?key=public-api-key/);
+  assert.equal(JSON.parse(request.options.body).idToken, 'verified-id-token');
+});
+
+test('Firebase account status check rejects revoked tokens, disabled users and identity mismatches', async () => {
+  const claims = {
+    sub: 'firebase-user-001',
+    email: 'member@example.com',
+    auth_time: NOW - 60,
+  };
+  for (const user of [
+    { localId: claims.sub, email: claims.email, emailVerified: true, disabled: false, validSince: String(NOW - 20) },
+    { localId: claims.sub, email: claims.email, emailVerified: true, disabled: true, validSince: String(NOW - 120) },
+    { localId: 'another-user', email: claims.email, emailVerified: true, disabled: false, validSince: String(NOW - 120) },
+    { localId: claims.sub, email: claims.email, emailVerified: false, disabled: false, validSince: String(NOW - 120) },
+  ]) {
+    const check = createFirebaseAccountStatusVerifier({
+      apiKey: 'public-api-key',
+      fetchImpl: async () => ({ ok: true, json: async () => ({ users: [user] }) }),
+    });
+    await assert.rejects(() => check('verified-id-token', claims), { code: 'auth/invalid-id-token' });
+  }
+});
+
+test('Firebase account status check fails closed when the account lookup is unavailable', async () => {
+  const check = createFirebaseAccountStatusVerifier({
+    apiKey: 'public-api-key',
+    fetchImpl: async () => ({ ok: false, json: async () => ({ error: { message: 'INTERNAL_ERROR' } }) }),
+  });
+  await assert.rejects(
+    () => check('verified-id-token', { sub: 'firebase-user-001', auth_time: NOW - 60 }),
+    /account status service is unavailable/,
+  );
 });
