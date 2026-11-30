@@ -12,7 +12,7 @@ const SHELL_FILES = [
   '/app/pages/welcome.js', '/app/pages/home.js', '/app/pages/requests.js', '/app/pages/activity.js', '/app/pages/receipt.js', '/app/pages/new-request.js', '/app/pages/request.js', '/app/pages/circle.js', '/app/pages/profile.js', '/vendor/qr.js',
   '/icons/icon-192.png', '/icons/icon-512.png', '/manifest.webmanifest',
 ];
-const API_ALLOW = ['/api/home', '/api/feed', '/api/me', '/api/activity'];
+const API_ALLOW = ['/api/config', '/api/home', '/api/feed', '/api/me', '/api/activity'];
 const API_DENY_PREFIXES = ['/api/admin', '/api/invites'];
 const TOKEN_HEADERS = ['x-invite-token'];
 
