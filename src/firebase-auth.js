@@ -24,7 +24,7 @@ function parseJsonSegment(segment) {
 function cacheLifetimeSeconds(headers) {
   const value = headers && typeof headers.get === 'function' ? headers.get('cache-control') || '' : '';
   const match = /(?:^|,)\s*max-age=(\d+)/i.exec(value);
-  return match ? Math.max(60, Math.min(Number(match[1]), 86400)) : 300;
+  return match ? Math.max(0, Math.min(Number(match[1]), 86400)) : 300;
 }
 
 function createFirebaseTokenVerifier({ projectId, fetchImpl = globalThis.fetch, now = () => Math.floor(Date.now() / 1000) }) {
@@ -41,7 +41,11 @@ function createFirebaseTokenVerifier({ projectId, fetchImpl = globalThis.fetch, 
     keysRequest = (async () => {
       let response;
       try {
-        response = await fetchImpl(FIREBASE_CERT_URL, { headers: { accept: 'application/json' } });
+        response = await fetchImpl(FIREBASE_CERT_URL, {
+          headers: { accept: 'application/json' },
+          ...(typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+            ? { signal: AbortSignal.timeout(5000) } : {}),
+        });
       } catch {
         throw new Error('Firebase signing-key service is unavailable');
       }
