@@ -93,6 +93,10 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
       if (!firebaseUid && !clerkId) return fail(res, 401, 'Sign in required');
 
       const verifiedEmail = String(identity.email ?? '').trim().toLowerCase();
+      // Firebase identities must carry a verified email even after initial account linking.
+      if (firebaseUid && !verifiedEmail) {
+        return res.status(403).json({ error: 'Verify your email address, then try again.', code: 'email_unverified' });
+      }
       const isOwnerEmail = Boolean(ownerEmail && verifiedEmail && verifiedEmail === ownerEmail.trim().toLowerCase());
       const findByIdentity = () => firebaseUid ? repo.findUserByFirebaseUid(firebaseUid) : repo.findUserByClerkId(clerkId);
       let user = await findByIdentity();
@@ -120,12 +124,13 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
         user = (await repo.updateUser(user.id, { isAdmin: true, isVerifier: true })) ?? user;
       }
       if (!user) {
+        // Preserve the existing invite-only response for anonymous/uninvited Clerk identities.
+        const admission = await admissionFor(req, identity);
+        if (!admission) return res.status(403).json(INVITE_ONLY);
         // The users table needs an email, and only a verified one is trusted.
         if (!verifiedEmail) {
           return res.status(403).json({ error: 'Verify your email address, then try again.', code: 'email_unverified' });
         }
-        const admission = await admissionFor(req, identity);
-        if (!admission) return res.status(403).json(INVITE_ONLY);
         const owner = admission.via === 'owner';
         if (admission.via === 'invite') {
           const claimed = await repo.claimInvite(admission.invite.id, { acceptedAt: now().toISOString() });
