@@ -55,16 +55,17 @@ const labels = (page) => page.locator('nav[aria-label="Primary"] a:visible').all
 test('desktop 1280px shows the recommended member nav at the top', { skip }, async () => {
   const { page, ctx } = await open('#/home');
   try {
-    assert.deepEqual(await labels(page), ['Home', 'Discover', 'Activity', '+ New', 'Circle', 'Profile']);
+    assert.deepEqual(await labels(page), ['Home', 'Requests', 'Circle', 'Profile']);
     const box = await page.locator('nav[aria-label="Primary"]').boundingBox();
     assert.ok(box.y < 100, 'nav is at the top on desktop');
+    assert.equal(await page.locator('#desktop-new-request').isVisible(), true, 'desktop has a separate New request action');
   } finally { await ctx.close(); }
 });
 
 test('phone 375px shows the recommended bottom tabs with targets of at least 44px', { skip }, async () => {
   const { page, ctx } = await open('#/home', { width: 375 });
   try {
-    assert.deepEqual(await labels(page), ['Home', 'Discover', 'Activity', '+ New', 'Circle', 'Profile']);
+    assert.deepEqual(await labels(page), ['Home', 'Requests', '+ New', 'Circle', 'Profile']);
     const nav = await page.locator('nav[aria-label="Primary"]').boundingBox();
     assert.ok(nav.y + nav.height >= 800 - 1 && nav.y > 400, 'nav is pinned to the bottom on phones');
     for (const a of await page.locator('nav[aria-label="Primary"] a:visible').all()) {
@@ -99,9 +100,9 @@ test('navigating by tab updates the hash, the view and aria-current', { skip }, 
     await page.waitForSelector('#view-profile:not([hidden])');
     assert.match(await page.evaluate(() => location.hash), /profile/);
     assert.equal((await page.locator('[aria-current="page"]').innerText()).trim(), 'Profile');
-    await page.getByRole('link', { name: '+ New' }).click();
+    await page.locator('#desktop-new-request').click();
     await page.waitForSelector('#view-new:not([hidden])');
-    assert.equal((await page.locator('[aria-current="page"]').innerText()).trim(), '+ New');
+    assert.equal(await page.locator('#desktop-new-request').isVisible(), true);
   } finally { await ctx.close(); }
 });
 
@@ -116,7 +117,7 @@ test('the old hashes still open their views', { skip }, async () => {
 test('the restricted workspace is absent for members and role-labelled for admins and verifiers', { skip }, async () => {
   const member = await open('#/home', { isAdmin: false });
   try {
-    assert.deepEqual(await labels(member.page), ['Home', 'Discover', 'Activity', '+ New', 'Circle', 'Profile']);
+    assert.deepEqual(await labels(member.page), ['Home', 'Requests', 'Circle', 'Profile']);
     await member.page.goto(`http://127.0.0.1:${server.address().port}/app/#/workspace`, { waitUntil: 'load' });
     await member.page.waitForSelector('#view-workspace:not([hidden])');
     assert.match(await member.page.locator('#workspace').innerText(), /do not have access/i);
@@ -124,7 +125,7 @@ test('the restricted workspace is absent for members and role-labelled for admin
 
   const admin = await open('#/home', { isAdmin: true });
   try {
-    assert.deepEqual(await labels(admin.page), ['Home', 'Discover', 'Activity', '+ New', 'Circle', 'Profile', 'Admin']);
+    assert.deepEqual(await labels(admin.page), ['Home', 'Requests', 'Circle', 'Profile', 'Admin']);
   } finally { await admin.ctx.close(); }
 
   const verifierCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
@@ -136,8 +137,21 @@ test('the restricted workspace is absent for members and role-labelled for admin
     await page.route('**/api/home', (route) => json(route, 200, { needsYou: [], myRequests: [], myLending: [] }));
     await page.goto(`http://127.0.0.1:${server.address().port}/app/#/home`, { waitUntil: 'load' });
     await page.waitForSelector('nav[aria-label="Primary"] a:visible');
-    assert.deepEqual(await labels(page), ['Home', 'Discover', 'Activity', '+ New', 'Circle', 'Profile', 'Verify']);
+    assert.deepEqual(await labels(page), ['Home', 'Requests', 'Circle', 'Profile', 'Verify']);
   } finally { await verifierCtx.close(); }
+});
+
+
+test('mobile navigation uses five member destinations and activity stays secondary', { skip }, async () => {
+  const { page, ctx } = await open('#/home', { width: 375 });
+  try {
+    await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Requests' }).click();
+    await page.waitForSelector('#view-feed:not([hidden])');
+    assert.equal((await page.locator('[aria-current="page"]').innerText()).trim(), 'Requests');
+    await page.goto(`http://127.0.0.1:${server.address().port}/app/#/activity`, { waitUntil: 'load' });
+    await page.waitForSelector('#view-activity:not([hidden])');
+    assert.equal((await page.locator('[aria-current="page"]').innerText()).trim(), 'Requests');
+  } finally { await ctx.close(); }
 });
 
 test('window.Router, Api and Format are plain objects with the agreed functions', { skip }, async () => {

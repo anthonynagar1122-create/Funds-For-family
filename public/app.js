@@ -3,7 +3,7 @@
   const $ = (sel) => document.querySelector(sel);
   const money = (cents) => Money.formatInr(cents);
   const esc = Format.esc;
-  const views = ['signed-out', 'view-home', 'view-feed', 'view-new', 'view-not-invited', 'view-detail', 'view-circle', 'view-activity', 'view-profile', 'view-welcome', 'view-workspace'];
+  const views = ['signed-out', 'view-home', 'view-feed', 'view-new', 'view-not-invited', 'view-detail', 'view-receipt', 'view-circle', 'view-activity', 'view-profile', 'view-welcome', 'view-workspace'];
   // An invite link looks like /app/#join=<token>. Keep the token for the first /api/me, then tidy the address bar.
   const joinMatch = /^#join=([^&]+)/.exec(location.hash);
   if (joinMatch) {
@@ -91,35 +91,11 @@
     $('#detail-title')?.focus();
   }
 
-  // ---- My activity (loop A) ----
+  // ---- Secondary activity ledger ----
   async function renderActivity() {
     show('view-activity');
-    let data;
-    try {
-      data = await api('/activity');
-    } catch (err) {
-      $('#view-activity').querySelectorAll('[id^="activity-"]').forEach((el) => {
-        el.innerHTML = `<p class="error" role="alert">Could not load your activity. ${esc(err.message)}</p>`;
-      });
-      return;
-    }
-    const groups = {
-      borrowing: data.borrowing,
-      lending: data.lending,
-      repayments: [...data.repayments.made, ...data.repayments.received],
-      roles: [...data.roles.trustedContact, ...data.roles.verifier],
-    };
-    for (const [name, rows] of Object.entries(groups)) {
-      const box = $(`#activity-${name}`);
-      if (rows.length === 0) {
-        box.innerHTML = '<p class="empty">Nothing here yet.</p>';
-        continue;
-      }
-      box.innerHTML = `<ul class="list">${rows.map((r) => `
-        <li><a href="#request/${esc(r.requestId)}">${esc((r.purpose || '').slice(0, 90))}</a>
-          <span class="muted">${esc(r.myRole)}${r.myAmountCents > 0 ? ` · ${money(r.myAmountCents)}` : ''} · ${esc(r.repaymentDate)}</span>
-          ${statusBadge(r.status)}</li>`).join('')}</ul>`;
-    }
+    try { await ActivityPage.render($('#view-activity')); }
+    catch (err) { $('#view-activity').innerHTML = `<div class="page-empty panel-card"><h1>Activity</h1><p class="error" role="alert">${esc(err.message)}</p><a class="btn btn-secondary" href="#/home">Back home</a></div>`; }
   }
 
   // ---- Circle ----
@@ -301,14 +277,25 @@
   };
   async function renderHome() {
     show('view-home');
-    try { await HomePage.render($('#home')); } catch (err) { $('#home').innerHTML = `<p class="error" role="alert">${esc(err.message)}</p>`; }
+    try { await HomePage.render($('#home'), { me }); } catch (err) { $('#home').innerHTML = `<p class="error" role="alert">${esc(err.message)}</p>`; }
     $('#home-title')?.focus();
   }
+  async function renderRequests() {
+    show('view-feed');
+    try { await RequestsPage.render($('#requests'), { me }); }
+    catch (err) { $('#requests').innerHTML = `<div class="page-empty panel-card"><h1>Requests</h1><p class="error" role="alert">${esc(err.message)}</p></div>`; }
+  }
   Router.register('home', guarded(renderHome));
-  Router.register('feed', guarded(renderFeed)); // the older feed stays reachable at #/feed
+  Router.register('requests', guarded(renderRequests));
   Router.register('new', guarded(renderNew));
-  Router.register('requests', guarded(renderActivity));
-  Router.register('request', guarded((id) => (id ? renderDetail(id) : renderActivity())));
+  async function renderReceipt(id) {
+    show('view-receipt');
+    try { await ReceiptPage.render($('#receipt'), { id, me }); }
+    catch (err) { $('#receipt').innerHTML = `<div class="page-empty panel-card"><h1>Receipt unavailable</h1><p class="error" role="alert">${esc(err.message)}</p><a class="btn btn-secondary" href="#/home">Back home</a></div>`; }
+  }
+  Router.register('activity', guarded(renderActivity));
+  Router.register('request', guarded((id) => (id ? renderDetail(id) : renderRequests())));
+  Router.register('receipt', guarded((id) => (id ? renderReceipt(id) : renderRequests())));
   Router.register('circle', guarded(renderPeople));
   Router.register('profile', guarded((sub) => renderProfile(sub)));
   Router.register('workspace', guarded(renderWorkspace));
@@ -321,17 +308,171 @@
     return Router.start();
   }
 
-  // ---- Clerk sign-in ----
-  async function boot() {
-    let cfg;
-    try { cfg = await fetch('/api/config').then((r) => r.json()); }
-    catch (err) {
-      // Offline: open from the last saved view. No sign-in widget is available without the network.
-      try { await loadUsers(); route(); } catch { show('signed-out'); toast('You are offline.'); }
+  // ---- Authentication provider boot ----
+  async function boot(cfg) {
+    if (!cfg || typeof cfg !== 'object') {
+      show('signed-out');
+      $('#auth-slot').textContent = 'Sign-in configuration could not be loaded. Check your connection and reload.';
       return;
     }
-    if (!cfg.clerkPublishableKey) { $('#auth-slot').textContent = 'Sign-in is not configured.'; show('signed-out'); return; }
-    // Live keys reach Clerk through the same-origin proxy; development keys do not need it.
+    if (cfg.authProvider === 'firebase') {
+      await bootFirebase(cfg);
+      return;
+    }
+    await bootClerk(cfg);
+  }
+
+  let firebaseScriptsPromise = null;
+  function loadScriptOnce(src) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = src;
+      script.async = true;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error('Firebase sign-in could not load. Check your connection and reload.'));
+      document.head.append(script);
+    });
+  }
+  function loadFirebaseScripts() {
+    if (!firebaseScriptsPromise) {
+      firebaseScriptsPromise = loadScriptOnce('https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js')
+        .then(() => loadScriptOnce('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js'))
+        .then(() => loadScriptOnce('/app/firebase-auth.js'));
+    }
+    return firebaseScriptsPromise;
+  }
+
+  function showFirebaseNotice(message, verification = false) {
+    const notice = $('#firebase-auth-notice');
+    notice.textContent = message;
+    notice.hidden = !message;
+    $('#firebase-verification-actions').hidden = !verification;
+  }
+
+  async function bootFirebase(cfg) {
+    await loadFirebaseScripts();
+    if (!cfg.firebaseConfig || !window.AuthProvider) {
+      $('#auth-slot').textContent = 'Firebase sign-in is not configured correctly.';
+      show('signed-out');
+      return;
+    }
+    await window.AuthProvider.init(cfg.firebaseConfig);
+    $('#sign-in').hidden = true;
+    $('#firebase-auth').hidden = false;
+
+    const mountAuth = () => {
+      const current = window.AuthProvider.currentUser();
+      $('#auth-slot').innerHTML = current
+        ? '<button class="btn btn-secondary" id="firebase-sign-out" type="button">Sign out</button>'
+        : '';
+      $('#firebase-sign-out')?.addEventListener('click', () => window.AuthProvider.signOut().catch(() => {
+        showFirebaseNotice('Could not sign out. Check your connection and try again.');
+      }));
+    };
+
+    const displayError = (err) => showFirebaseNotice(window.AuthProvider.friendlyError(err));
+    $('#firebase-login-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const email = $('#firebase-email').value.trim();
+      const password = $('#firebase-password').value;
+      try {
+        showFirebaseNotice('Signing in…');
+        await window.AuthProvider.signInEmail(email, password);
+      } catch (err) { displayError(err); }
+    });
+    $('#firebase-create-account').addEventListener('click', async () => {
+      try {
+        const email = $('#firebase-email').value.trim();
+        const password = $('#firebase-password').value;
+        if (!email || !password) return showFirebaseNotice('Enter your email address and a password first.');
+        showFirebaseNotice('Creating your account…');
+        await window.AuthProvider.createAccount(email, password);
+        showFirebaseNotice('Check your inbox and verify your email address. Then return here and choose “I have verified my email”.', true);
+      } catch (err) { displayError(err); }
+    });
+    $('#firebase-google-signin').addEventListener('click', async () => {
+      try { showFirebaseNotice('Opening Google sign-in…'); await window.AuthProvider.signInGoogle(); }
+      catch (err) { displayError(err); }
+    });
+    $('#firebase-reset-password').addEventListener('click', async () => {
+      try {
+        const email = $('#firebase-email').value.trim();
+        if (!email) return showFirebaseNotice('Enter your email address first.');
+        await window.AuthProvider.resetPassword(email);
+        showFirebaseNotice('Password reset instructions have been sent when an account exists for this address.');
+      } catch (err) { displayError(err); }
+    });
+    $('#firebase-resend-verification').addEventListener('click', async () => {
+      try {
+        await window.AuthProvider.sendVerification();
+        showFirebaseNotice('Verification email sent. Check your inbox and spam folder.', true);
+      } catch (err) { displayError(err); }
+    });
+    $('#firebase-check-verification').addEventListener('click', async () => {
+      try {
+        const user = await window.AuthProvider.reload();
+        if (!user?.emailVerified) return showFirebaseNotice('Your email is not verified yet. Open the verification link in your inbox, then try again.', true);
+        await user.getIdToken(true);
+        await refresh();
+      } catch (err) { displayError(err); }
+    });
+
+    // Firebase authentication state is the browser session; every API call carries its ID token.
+    // Coalesce auth-state changes so only one /me request runs at a time.
+    let inFlight = null;
+    let again = false;
+    const refreshOnce = async (user) => {
+      mountAuth();
+      if (!user) {
+        me = null;
+        Api.clearSaved().catch(() => {});
+        show('signed-out');
+        showFirebaseNotice('');
+        return;
+      }
+      if (!user.emailVerified) {
+        me = null;
+        show('signed-out');
+        showFirebaseNotice('Verify your email address before continuing. You can resend the verification email below.', true);
+        return;
+      }
+      try {
+        await loadUsers();
+        await route();
+        showFirebaseNotice('');
+      } catch (err) {
+        if (err.code === 'invite_only') { me = null; show('view-not-invited'); return; }
+        if (err.code === 'email_unverified') {
+          me = null;
+          show('signed-out');
+          showFirebaseNotice('Verify your email address before continuing.', true);
+          return;
+        }
+        toast(err.message);
+      }
+    };
+    const refresh = () => {
+      if (inFlight) { again = true; return inFlight; }
+      inFlight = (async () => {
+        try {
+          do {
+            again = false;
+            await refreshOnce(window.AuthProvider.currentUser());
+          } while (again);
+        } finally { inFlight = null; }
+      })();
+      return inFlight;
+    };
+    window.AuthProvider.onAuthStateChanged(() => refresh());
+    await refresh();
+  }
+
+  async function bootClerk(cfg) {
+    if (!cfg.clerkPublishableKey || !window.Clerk) {
+      $('#auth-slot').textContent = 'Clerk sign-in is not configured.';
+      show('signed-out');
+      return;
+    }
     const clerk = new window.Clerk(cfg.clerkPublishableKey, cfg.clerkProxyUrl ? { proxyUrl: cfg.clerkProxyUrl } : undefined);
     await clerk.load();
     clerkInstance = clerk;
@@ -343,9 +484,6 @@
         $('#top-sign-in').addEventListener('click', () => clerk.openSignIn());
       }
     };
-    // One refresh at a time. Clerk calls the listener as soon as it is added (and again on every sign-in
-    // change), so overlapping calls are coalesced: a call that arrives while one is running schedules a single
-    // re-run afterwards and shares its promise. /me is never fetched twice at once.
     let inFlight = null;
     let again = false;
     const refreshOnce = async () => {
@@ -370,10 +508,17 @@
     await refresh();
   }
 
-  const wait = () => new Promise((resolve) => {
+  const waitForClerk = () => new Promise((resolve) => {
     if (window.Clerk) return resolve();
     const t = setInterval(() => { if (window.Clerk) { clearInterval(t); resolve(); } }, 50);
     setTimeout(() => { clearInterval(t); resolve(); }, 10000);
   });
-  wait().then(boot).catch((err) => { $('#auth-slot').textContent = 'Could not load sign-in.'; console.error(err); show('signed-out'); });
+  fetch('/api/config', { credentials: 'same-origin' })
+    .then((r) => r.ok ? r.json() : Promise.reject(new Error('config unavailable')))
+    .then((cfg) => cfg.authProvider === 'firebase' ? boot(cfg) : waitForClerk().then(() => boot(cfg)))
+    .catch((err) => {
+      $('#auth-slot').textContent = 'Could not load sign-in.';
+      console.error(err);
+      show('signed-out');
+    });
 })();

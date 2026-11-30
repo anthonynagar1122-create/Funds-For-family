@@ -8,7 +8,7 @@ const { createMemoryRepo } = require('../../src/memory-repo');
 
 const DEFAULT_NOW = new Date('2026-11-20T12:00:00Z');
 
-async function setup({ admitAll = true, ownerEmail = '', now = DEFAULT_NOW, repo = createMemoryRepo(), deleteClerkUser } = {}) {
+async function setup({ admitAll = true, ownerEmail = '', now = DEFAULT_NOW, repo = createMemoryRepo(), deleteClerkUser, deleteFirebaseUser } = {}) {
   const sent = [];
   const logged = [];
   const clock = { now };
@@ -18,10 +18,18 @@ async function setup({ admitAll = true, ownerEmail = '', now = DEFAULT_NOW, repo
     mailer: async (m) => { sent.push(m); },
     ownerEmail,
     ...(deleteClerkUser ? { deleteClerkUser } : {}),
+    ...(deleteFirebaseUser ? { deleteFirebaseUser } : {}),
     admit: async () => admitAll,
     identify: async (req) => {
       const name = req.headers['x-test-user'];
       if (!name) return null;
+      if (name.startsWith('firebase:')) {
+        const uid = name.slice('firebase:'.length);
+        return {
+          firebaseUid: uid, idToken: 'test-firebase-id-token', name: uid || 'Firebase Member',
+          email: req.headers['x-test-no-email'] ? null : (req.headers['x-test-email'] || `${uid}@example.com`),
+        };
+      }
       if (req.headers['x-test-no-email']) return { clerkId: `clerk_${name}`, name, email: null };
       return { clerkId: `clerk_${name}`, name, email: req.headers['x-test-email'] || `${name}@example.com` };
     },

@@ -25,7 +25,7 @@ test('sw.js declares a versioned cache', () => {
 
 test('API allow-list is exactly home, feed, me, activity', () => {
   const { API_ALLOW } = load();
-  assert.deepEqual([...API_ALLOW].sort(), ['/api/activity', '/api/feed', '/api/home', '/api/me']);
+  assert.deepEqual([...API_ALLOW].sort(), ['/api/activity', '/api/config', '/api/feed', '/api/home', '/api/me']);
 });
 
 test('deny-list covers admin and invites', () => {
@@ -36,7 +36,7 @@ test('deny-list covers admin and invites', () => {
 
 test('shell list covers app page, styles, scripts and icons', () => {
   const { SHELL_FILES } = load();
-  for (const f of ['/app/', '/styles.css', '/app.js', '/app/api.js', '/app/nav.js', '/icons/icon-192.png', '/icons/icon-512.png']) {
+  for (const f of ['/app/', '/styles.css', '/app.js', '/app/api.js', '/app/firebase-auth.js', '/app/nav.js', '/icons/icon-192.png', '/icons/icon-512.png']) {
     assert.ok(SHELL_FILES.includes(f), `${f} in shell`);
   }
   for (const f of SHELL_FILES) assert.ok(!f.startsWith('/api/'), 'no API path in the shell list');
@@ -46,6 +46,9 @@ test('shouldHandle: only GET; never mutations, admin, invites or token-bearing r
   const { shouldHandle } = load();
   const req = (method, url, headers = {}) => ({ method, url: `http://x.test${url}`, headers: new Headers(headers) });
   assert.equal(shouldHandle(req('GET', '/api/feed')).kind, 'api');
+  assert.equal(shouldHandle(req('GET', '/api/config')).kind, 'api', 'public provider config is cached for offline boot');
+  assert.equal(shouldHandle(req('GET', '/api/me', { authorization: 'Bearer firebase-id-token' })), null,
+    'Firebase bearer-token responses must never enter a shared offline cache');
   assert.equal(shouldHandle(req('GET', '/api/home')).kind, 'api');
   assert.equal(shouldHandle(req('GET', '/app/nav.js')).kind, 'shell');
   for (const m of ['POST', 'PATCH', 'PUT', 'DELETE']) {

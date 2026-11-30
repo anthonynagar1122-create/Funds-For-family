@@ -99,3 +99,54 @@ test('a production reference hidden in any other host form is still blocked in p
   const problems = cfg.isolationProblems({ VERCEL_ENV: 'preview', SUPABASE_URL: 'https://enqxchwiqfdqwrvuqlph.supabase.co.example.net' });
   assert.equal(problems.length, 1);
 });
+
+
+test('Clerk remains the default provider until Firebase is explicitly enabled', () => {
+  assert.equal(cfg.resolveAuthProvider({}), 'clerk');
+  assert.equal(cfg.resolveAuthProvider({
+    FIREBASE_apiKey: 'api-key', FIREBASE_authDomain: 'example.firebaseapp.com',
+    FIREBASE_projectId: 'example', FIREBASE_appId: 'app-id',
+  }), 'clerk');
+});
+
+test('Firebase provider needs all four public web configuration values', () => {
+  const problems = cfg.validateServerConfig({
+    AUTH_PROVIDER: 'firebase',
+    SUPABASE_URL: `https://${STAGING_REF}.supabase.co`,
+    SUPABASE_SECRET_KEY: SECRET,
+    FIREBASE_apiKey: 'api-key',
+    FIREBASE_authDomain: 'example.firebaseapp.com',
+    FIREBASE_projectId: 'example',
+  });
+  assert.ok(problems.some((p) => p.includes('FIREBASE_appId')));
+  assert.ok(!problems.some((p) => p.includes('CLERK_')));
+});
+
+test('Firebase provider exposes only client configuration fields', () => {
+  const value = cfg.firebaseWebConfig({
+    FIREBASE_apiKey: 'public-api-key',
+    FIREBASE_authDomain: 'example.firebaseapp.com',
+    FIREBASE_projectId: 'example',
+    FIREBASE_appId: 'app-id',
+    FIREBASE_storageBucket: 'example.appspot.com',
+    CLERK_SECRET_KEY: 'never-expose',
+    SUPABASE_SECRET_KEY: 'never-expose',
+  });
+  assert.deepEqual(value, {
+    apiKey: 'public-api-key',
+    authDomain: 'example.firebaseapp.com',
+    projectId: 'example',
+    appId: 'app-id',
+    storageBucket: 'example.appspot.com',
+  });
+  assert.equal(Object.values(value).includes('never-expose'), false);
+});
+
+test('invalid auth provider value fails configuration validation', () => {
+  const problems = cfg.validateServerConfig({
+    AUTH_PROVIDER: 'unknown',
+    SUPABASE_URL: `https://${STAGING_REF}.supabase.co`,
+    SUPABASE_SECRET_KEY: SECRET,
+  });
+  assert.ok(problems.some((p) => p.includes('AUTH_PROVIDER')));
+});

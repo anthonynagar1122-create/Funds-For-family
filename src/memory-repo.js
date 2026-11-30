@@ -51,13 +51,31 @@ function createMemoryRepo() {
   return {
     // ---- users ----
     async findUserByClerkId(clerkId) { return copy([...users.values()].find((u) => u.clerkId === clerkId)); },
+    async findUserByFirebaseUid(firebaseUid) {
+      return copy([...users.values()].find((u) => u.firebaseUid === firebaseUid && !u.deletedAt));
+    },
     async findUserByEmail(email) {
       const e = String(email ?? '').toLowerCase();
       return copy([...users.values()].find((u) => String(u.email ?? '').toLowerCase() === e));
     },
-    async createUser({ clerkId, name, email, avatarUrl = null, isAdmin = false, isVerifier = false }) {
+    async linkFirebaseUid(id, firebaseUid, email) {
+      const u = users.get(id);
+      if (!u || u.deletedAt || String(u.email ?? '').toLowerCase() !== String(email ?? '').toLowerCase()) return null;
+      if (u.firebaseUid) return u.firebaseUid === firebaseUid ? copy(u) : null;
+      if ([...users.values()].some((other) => other.id !== id && other.firebaseUid === firebaseUid && !other.deletedAt)) {
+        throw Object.assign(new Error('Firebase identity is already linked'), { code: '23505' });
+      }
+      u.firebaseUid = firebaseUid;
+      return copy(u);
+    },
+    async createUser({ clerkId = null, firebaseUid = null, name, email, avatarUrl = null, isAdmin = false, isVerifier = false }) {
+      if (clerkId && [...users.values()].some((u) => u.clerkId === clerkId)) throw Object.assign(new Error('Clerk identity already exists'), { code: '23505' });
+      if (firebaseUid && [...users.values()].some((u) => u.firebaseUid === firebaseUid && !u.deletedAt)) throw Object.assign(new Error('Firebase identity already exists'), { code: '23505' });
+      if ([...users.values()].some((u) => String(u.email ?? '').toLowerCase() === String(email ?? '').toLowerCase() && !u.deletedAt)) {
+        throw Object.assign(new Error('Email address already exists'), { code: '23505' });
+      }
       const id = nextId();
-      const u = { id, clerkId, name, email, avatarUrl, upiId: null, isAdmin, isVerifier, inviteLimit: null,
+      const u = { id, clerkId, firebaseUid, name, email, avatarUrl, upiId: null, isAdmin, isVerifier, inviteLimit: null,
         emailReminders: true, emailThanks: true, welcomedAt: null, termsAcceptedAt: null, deletedAt: null, createdAt: new Date().toISOString() };
       users.set(id, u);
       return copy(u);
@@ -99,7 +117,7 @@ function createMemoryRepo() {
       const u = users.get(id);
       if (!u) return null;
       Object.assign(u, { name: 'Former member', email: `deleted-${id}@deleted.invalid`, upiId: null, avatarUrl: null,
-        clerkId: `deleted:${id}`, deletedAt: new Date().toISOString() });
+        clerkId: `deleted:${id}`, firebaseUid: null, deletedAt: new Date().toISOString() });
       for (let i = follows.length - 1; i >= 0; i--) if (follows[i].followerId === id || follows[i].followeeId === id) follows.splice(i, 1);
       for (const inv of invites.values()) if (inv.acceptedUserId === id) inv.email = `deleted-${id}@deleted.invalid`;
       for (const [iid, inv] of invites) {

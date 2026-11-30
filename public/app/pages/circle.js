@@ -3,9 +3,9 @@
   const esc = window.Format.esc;
   const STATE = { open: 'Open', accepted: 'Accepted', revoked: 'Revoked', expired: 'Expired', superseded: 'Superseded' };
 
-  const person = (u, action) => `<li class="person">${window.Format.avatar(u)}<span class="person-name">${esc(u.name)}</span>${action || ''}</li>`;
+  const person = (u, action) => window.CardUI.personRow(u, action || '');
   function group(title, id, users, action, emptyText) {
-    return `<section aria-labelledby="${id}-h"><h2 id="${id}-h">${esc(title)} (${users.length})</h2>
+    return `<section class="panel-card circle-group" aria-labelledby="${id}-h"><h2 id="${id}-h">${esc(title)} (${users.length})</h2>
       ${users.length ? `<ul class="list" id="${id}">${users.map((u) => person(u, action ? action(u) : '')).join('')}</ul>` : `<p class="empty">${esc(emptyText)}</p>`}</section>`;
   }
 
@@ -23,7 +23,7 @@
 
   function invitesHtml(list) {
     if (!list.length) return '<p class="empty">You have not invited anyone yet.</p>';
-    return `<ul class="list" id="my-invites">${list.map((i) => `<li class="person"><span class="person-name">${esc(i.email)}</span>
+    return `<ul class="list" id="my-invites">${list.map((i) => `<li class="person person-card"><span class="person-name">${esc(i.email)}</span>
       <span class="badge">${esc(STATE[i.state] ?? i.state)}</span>
       ${i.state === 'open' ? `<button class="btn btn-ghost" type="button" data-revoke="${esc(i.id)}" aria-label="Revoke invite for ${esc(i.email)}">Revoke</button>` : ''}</li>`).join('')}</ul>`;
   }
@@ -33,9 +33,11 @@
   async function render(root, ctx = {}) {
     root.innerHTML = '<p class="muted" role="status">Loading…</p>';
     const [conn, inv] = await Promise.all([window.Api.get('/connections'), window.Api.get('/invites')]);
-    root.innerHTML = `<h1 id="circle-title" tabindex="-1">Circle</h1>
-      <div id="circle-lists"></div>
-      <section aria-labelledby="invite-h"><h2 id="invite-h">Invite someone</h2>
+    root.innerHTML = `<div class="page-stack circle-page">
+      <header class="page-heading"><div><p class="eyebrow">People you trust</p><h1 id="circle-title" tabindex="-1">Circle</h1>
+        <p class="lede">Requests are shared only with people who follow each other. Add someone you know and keep your connections up to date.</p></div></header>
+      <div id="circle-lists" class="circle-groups"></div>
+      <section class="panel-card circle-invite" aria-labelledby="invite-h"><p class="eyebrow">Bring someone in</p><h2 id="invite-h">Invite someone</h2>
         <form id="invite-form" class="stack" novalidate>
           <label for="f-invite">Email address to invite</label>
           <input id="f-invite" type="email" autocomplete="off" required aria-describedby="invite-error">
@@ -44,7 +46,8 @@
         </form>
         <div id="invite-result" aria-live="polite"></div>
       </section>
-      <section aria-labelledby="mine-h"><h2 id="mine-h">My invites</h2><div id="my-invites-box"></div></section>`;
+      <section class="panel-card circle-invites" aria-labelledby="mine-h"><p class="eyebrow">Your invitations</p><h2 id="mine-h">My invites</h2><div id="my-invites-box"></div></section>
+      </div>`;
     const $ = (s) => root.querySelector(s);
     $('#circle-lists').innerHTML = listsHtml(conn);
     $('#my-invites-box').innerHTML = invitesHtml(inv.invites || []);

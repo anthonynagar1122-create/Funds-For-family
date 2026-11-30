@@ -93,7 +93,7 @@ test('each activity row links to its request detail page', { skip }, async () =>
   await page.goto(`http://127.0.0.1:${server.address().port}/app/#activity`, { waitUntil: 'load' });
   await page.waitForSelector('#activity-lending a', { state: 'attached' });
   const href = await page.locator('#activity-lending a').first().getAttribute('href');
-  assert.equal(href, '#request/5');
+  assert.equal(href, '#/request/5');
   await ctx.close();
 });
 

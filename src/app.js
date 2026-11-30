@@ -35,7 +35,7 @@ const INVITE_ONLY = {
  */
 function createApp({ repo, identify, mailer = async () => {}, now = () => new Date(), appUrl = 'http://localhost:3000',
   requiredApprovals = rules.DEFAULT_REQUIRED_APPROVALS, logger = console, ownerEmail = '', admit = async () => false,
-  deleteClerkUser = async () => {} }) {
+  deleteClerkUser = async () => {}, deleteFirebaseUser = async () => {} }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '32kb' }));
@@ -83,18 +83,48 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
     }
   }
 
-  // Resolve the signed-in user. Joining is invite only: a new person is created only when admissionFor allows it.
+  // Resolve either a Clerk or Firebase identity to the same permanent numeric member ID.
+  // Firebase may attach to an existing row only after Firebase itself verifies the same email address.
   async function requireUser(req, res, next) {
     try {
       const identity = await identify(req);
-      if (!identity?.clerkId) return fail(res, 401, 'Sign in required');
+      const firebaseUid = typeof identity?.firebaseUid === 'string' ? identity.firebaseUid : null;
+      const clerkId = typeof identity?.clerkId === 'string' ? identity.clerkId : null;
+      if (!firebaseUid && !clerkId) return fail(res, 401, 'Sign in required');
+
       const verifiedEmail = String(identity.email ?? '').trim().toLowerCase();
+      // Firebase identities must carry a verified email even after initial account linking.
+      if (firebaseUid && !verifiedEmail) {
+        return res.status(403).json({ error: 'Verify your email address, then try again.', code: 'email_unverified' });
+      }
       const isOwnerEmail = Boolean(ownerEmail && verifiedEmail && verifiedEmail === ownerEmail.trim().toLowerCase());
-      let user = await repo.findUserByClerkId(identity.clerkId);
+      const findByIdentity = () => firebaseUid ? repo.findUserByFirebaseUid(firebaseUid) : repo.findUserByClerkId(clerkId);
+      let user = await findByIdentity();
+
+      if (!user && firebaseUid) {
+        if (!verifiedEmail) {
+          return res.status(403).json({ error: 'Verify your email address, then try again.', code: 'email_unverified' });
+        }
+        const emailAccount = await repo.findUserByEmail(verifiedEmail);
+        if (emailAccount) {
+          if (emailAccount.firebaseUid && emailAccount.firebaseUid !== firebaseUid) {
+            return res.status(409).json({ error: 'This member account is already linked to a different Firebase sign-in.', code: 'identity_already_linked' });
+          }
+          user = await repo.linkFirebaseUid(emailAccount.id, firebaseUid, verifiedEmail);
+          if (!user) {
+            // Another request may have linked the same UID concurrently; never switch to a different member row.
+            const concurrent = await findByIdentity();
+            if (concurrent?.id === emailAccount.id) user = concurrent;
+            else return res.status(409).json({ error: 'This sign-in could not be safely linked to the member account.', code: 'identity_link_conflict' });
+          }
+        }
+      }
+
       if (user && isOwnerEmail && !user.isAdmin) {
         user = (await repo.updateUser(user.id, { isAdmin: true, isVerifier: true })) ?? user;
       }
       if (!user) {
+        // Preserve the existing invite-only response for anonymous/uninvited Clerk identities.
         const admission = await admissionFor(req, identity);
         if (!admission) return res.status(403).json(INVITE_ONLY);
         // The users table needs an email, and only a verified one is trusted.
@@ -105,8 +135,8 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
         if (admission.via === 'invite') {
           const claimed = await repo.claimInvite(admission.invite.id, { acceptedAt: now().toISOString() });
           if (!claimed) {
-            // Lost the claim. If the same person's first request already created the row, carry on as that member.
-            user = await repo.findUserByClerkId(identity.clerkId);
+            // Lost the claim. If the same identity's first request already created the row, carry on as that member.
+            user = await findByIdentity();
             if (!user) return res.status(403).json(INVITE_ONLY);
           }
         }
@@ -114,15 +144,17 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
           let created = true;
           try {
             user = await repo.createUser({
-              clerkId: identity.clerkId, name: identity.name || 'Member', email: identity.email,
+              clerkId, firebaseUid, name: identity.name || 'Member', email: verifiedEmail,
               avatarUrl: identity.avatarUrl ?? null, isAdmin: owner, isVerifier: owner,
             });
           } catch (err) {
-            // A concurrent first request may have created the row (unique clerk_id). Use it if it is there.
-            user = await repo.findUserByClerkId(identity.clerkId);
+            user = await findByIdentity();
             if (!user) {
               // Nobody was created: give the claimed invite back so it can still be used.
               if (admission.via === 'invite') await repo.updateInvite(admission.invite.id, { acceptedAt: null }).catch(() => {});
+              if (err?.code === '23505') {
+                return res.status(409).json({ error: 'An account already exists with this email. Sign in using its linked provider.', code: 'account_exists' });
+              }
               throw err;
             }
             created = false;
@@ -131,6 +163,7 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
         }
       }
       req.user = user;
+      req.authIdentity = identity;
       next();
     } catch (err) {
       next(err);
@@ -239,8 +272,14 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
     const reason = rules.deletionBlock({ activeCount, contactActiveCount: await repo.countActiveAsContact(me), owedToMeCents, unsettledCount });
     if (reason) return fail(res, 409, reason);
     await repo.deleteAccount(me);
-    // After the data is anonymised: remove the sign-in too. A failure must not undo or fail the deletion; log the message only.
-    try { await deleteClerkUser(req.user.clerkId); } catch (err) { logger.error('clerk user delete failed', err?.message); }
+    // After the data is anonymised: remove the Firebase or Clerk sign-in too.
+    // A failure must not restore access to the anonymised member row; log only a generic provider failure.
+    try {
+      if (req.user.firebaseUid) await deleteFirebaseUser(req.authIdentity?.idToken);
+      else if (req.user.clerkId) await deleteClerkUser(req.user.clerkId);
+    } catch (err) {
+      logger.error('auth user delete failed', err?.message);
+    }
     res.json({ ok: true });
   });
 
@@ -642,6 +681,23 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
   api.get('/requests/:id', async (req, res) => {
     const r = await visibleRequest(req, res);
     if (r) res.json({ request: await detail(r, req.user.id) });
+  });
+
+  // A printable receipt is more restricted than the general circle-visible request detail.
+  // Only the borrower, trusted contact, contributors, and repayment participants can access it.
+  api.get('/requests/:id/receipt', async (req, res) => {
+    const r = await visibleRequest(req, res);
+    if (!r) return;
+    const [contribs, repays] = await Promise.all([repo.listContributions(r.id), repo.listRepayments(r.id)]);
+    const memberId = req.user.id;
+    const isParticipant = memberId === r.borrowerId || memberId === r.trustedContactId
+      || contribs.some((c) => c.contributorId === memberId)
+      || repays.some((p) => p.payerId === memberId || p.lenderId === memberId);
+    if (!isParticipant) return fail(res, 403, 'A receipt is available only to people who took part in this request');
+    const receipt = await detail(r, memberId);
+    delete receipt.payTo;
+    delete receipt.verifications;
+    res.json({ receipt });
   });
 
   api.post('/requests/:id/contact-decision', async (req, res) => {

@@ -23,7 +23,7 @@ const mapper = (cols) => {
 };
 
 const USER = mapper({
-  id: 'id', clerkId: 'clerk_id', name: 'name', email: 'email', avatarUrl: 'avatar_url', upiId: 'upi_id',
+  id: 'id', clerkId: 'clerk_id', firebaseUid: 'firebase_uid', name: 'name', email: 'email', avatarUrl: 'avatar_url', upiId: 'upi_id',
   isAdmin: 'is_admin', isVerifier: 'is_verifier', inviteLimit: 'invite_limit', emailReminders: 'email_reminders',
   emailThanks: 'email_thanks', welcomedAt: 'welcomed_at', termsAcceptedAt: 'terms_accepted_at', deletedAt: 'deleted_at', createdAt: 'created_at',
 });
@@ -106,10 +106,21 @@ function createSupabaseRepo({ url, serviceRoleKey, fetch: customFetch }) {
   return {
     // ---- users ----
     findUserByClerkId: (clerkId) => maybe(db.from('users').select().eq('clerk_id', clerkId), USER),
+    findUserByFirebaseUid: (firebaseUid) => maybe(db.from('users').select().eq('firebase_uid', firebaseUid).is('deleted_at', null), USER),
     // Case-insensitive exact match: ilike with LIKE wildcards escaped.
     findUserByEmail: (email) => maybe(db.from('users').select().ilike('email', likeEscape(String(email ?? ''))).limit(1), USER),
-    async createUser({ clerkId, name, email, avatarUrl, isAdmin, isVerifier }) {
-      const row = USER.toRow({ clerkId, name: name || 'Member', email, avatarUrl, isAdmin, isVerifier });
+    // Atomic compare-and-set. The unique partial index is the final guard against UID reuse races.
+    async linkFirebaseUid(id, firebaseUid, email) {
+      const query = db.from('users').update({ firebase_uid: firebaseUid })
+        .eq('id', id).is('firebase_uid', null).is('deleted_at', null)
+        .ilike('email', likeEscape(String(email ?? ''))).select();
+      const linked = USER.toObj(check(await query.maybeSingle()));
+      if (linked) return linked;
+      const existing = await maybe(db.from('users').select().eq('firebase_uid', firebaseUid).is('deleted_at', null), USER);
+      return existing?.id === id ? existing : null;
+    },
+    async createUser({ clerkId = null, firebaseUid = null, name, email, avatarUrl, isAdmin, isVerifier }) {
+      const row = USER.toRow({ clerkId, firebaseUid, name: name || 'Member', email, avatarUrl, isAdmin, isVerifier });
       return USER.toObj(check(await db.from('users').insert(row).select().single()));
     },
     async updateUser(id, patch) {
@@ -161,7 +172,7 @@ function createSupabaseRepo({ url, serviceRoleKey, fetch: customFetch }) {
     // so it gets a unique placeholder. Follows and open invites go. Never touches ledger rows.
     async deleteAccount(id) {
       const row = USER.toRow({ name: 'Former member', email: `deleted-${id}@deleted.invalid`, upiId: null, avatarUrl: null,
-        clerkId: `deleted:${id}`, deletedAt: new Date().toISOString() });
+        clerkId: `deleted:${id}`, firebaseUid: null, deletedAt: new Date().toISOString() });
       const user = await maybe(db.from('users').update(row).eq('id', id).select(), USER);
       if (!user) return null;
       check(await db.from('follows').delete().eq('follower_id', id));

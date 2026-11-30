@@ -26,12 +26,12 @@
   }
 
   function activeRequestHtml(r) {
-    return `<h1 id="new-title" tabindex="-1">Request funds</h1>
-      <div class="panel" id="active-request">
+    return `<div class="page-stack new-request-page"><header class="page-heading"><div><p class="eyebrow">A clear request helps your circle decide</p><h1 id="new-title" tabindex="-1">Request funds</h1><p class="lede">Share the amount, purpose and repayment date. Your trusted contact must accept before independent verification begins.</p></div></header>
+      <div class="panel-card active-request-card" id="active-request">
         <h2>You already have an active request</h2>
         <p>You can have one request at a time. Finish or withdraw it before starting another.</p>
         <p class="row-actions"><a class="btn btn-primary" href="#/request/${esc(r.id)}">Open my request</a></p>
-      </div>`;
+      </div></div>`;
   }
 
   function contactHtml(users) {
@@ -46,15 +46,15 @@
         <option value="">Choose a trusted contact</option>
         ${users.map((u) => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}
       </select>
-      <p class="hint" id="h-contact">Someone you are mutually connected with. They help repay if you cannot.</p>
+      <p class="hint" id="h-contact">Someone you both follow. They stay informed, but are not responsible for your repayment.</p>
       <p class="error" id="e-trustedContactId" role="alert"></p>
     </div>`;
   }
 
   function formHtml(users) {
     const { min, max } = dateRange();
-    return `<h1 id="new-title" tabindex="-1">Request funds</h1>
-      <form id="new-form" class="form" novalidate>
+    return `<div class="page-stack new-request-page"><header class="page-heading"><div><p class="eyebrow">Start with the essentials</p><h1 id="new-title" tabindex="-1">Request funds</h1><p class="lede">Be specific about what you need and when you expect to repay it.</p></div></header>
+      <div class="form-card panel-card"><form id="new-form" class="form request-form" novalidate>
         <div class="field">
           <label for="f-amount">Total amount (₹)</label>
           <input id="f-amount" name="amount" type="text" inputmode="decimal" autocomplete="off" required aria-describedby="h-amount amount-preview e-amount">
@@ -86,7 +86,9 @@
         ${contactHtml(users)}
         <p class="error" id="e-form" role="alert"></p>
         <button class="btn btn-primary" type="submit"${users.length ? '' : ' disabled'}>Send request</button>
-      </form>`;
+      </form><aside class="form-aside" aria-labelledby="request-guidance-title"><h2 id="request-guidance-title">Before you send</h2>
+        <ul class="rules compact-rules"><li>Request between ₹100 and ₹50,000.</li><li>Choose a due date within 12 months.</li><li>Your trusted contact must accept being named.</li><li>Two independent approvals are needed before funding.</li></ul>
+        <p class="muted">Funds For Family records transfers between people. It never holds money.</p></aside></div></div>`;
   }
 
   const FIELD_IDS = { amount: 'f-amount', purpose: 'f-purpose', category: 'f-category', repaymentDate: 'f-date', trustedContactId: 'f-contact' };
