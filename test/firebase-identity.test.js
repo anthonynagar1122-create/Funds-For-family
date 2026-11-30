@@ -27,11 +27,11 @@ test('Firebase sign-in links an existing member by an exact verified email and p
 test('Firebase-only account creation requires a verified email and an open invite', async () => {
   const ctx = await setup({ admitAll: false });
   try {
-    const inviter = await ctx.call('inviter', 'GET', '/me');
+    const inviter = await ctx.repo.createUser({ clerkId: 'clerk_inviter', name: 'Inviter', email: 'inviter@example.com' });
     const rawToken = 'invite-token-for-firebase-member';
     const email = 'new-member@example.com';
     const invite = await ctx.repo.createInvite({
-      inviterId: inviter.body.user.id,
+      inviterId: inviter.id,
       email,
       tokenHash: invites.hashToken(rawToken),
       expiresAt: '2026-11-21T12:00:00.000Z',
@@ -70,7 +70,7 @@ test('a Firebase identity cannot claim a legacy member with a different email', 
     assert.equal(result.body.code, 'invite_only');
     assert.equal(await repo.findUserByFirebaseUid('attacker-uid'), null);
     const legacy = await repo.findUserByClerkId('clerk_legacy');
-    assert.equal(legacy.firebaseUid, undefined);
+    assert.equal(legacy.firebaseUid, null);
   } finally { await ctx.close(); }
 });
 
