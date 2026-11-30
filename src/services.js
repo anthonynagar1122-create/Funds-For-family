@@ -5,7 +5,7 @@ const { clerkMiddleware, getAuth, createClerkClient } = require('@clerk/express'
 const { Resend } = require('resend');
 const { createApp } = require('./app');
 const { createSupabaseRepo } = require('./supabase-repo');
-const { createFirebaseTokenVerifier, createFirebaseAccountDeleter } = require('./firebase-auth');
+const { createFirebaseTokenVerifier, createFirebaseAccountStatusVerifier, createFirebaseAccountDeleter } = require('./firebase-auth');
 const config = require('./config');
 
 /**
@@ -38,12 +38,16 @@ function buildProductionApp(env = process.env) {
   let clerk = null;
   if (provider === 'firebase') {
     const verifyIdToken = createFirebaseTokenVerifier({ projectId: env.FIREBASE_projectId });
+    const verifyAccountStatus = createFirebaseAccountStatusVerifier({ apiKey: env.FIREBASE_apiKey });
     deleteFirebaseUser = createFirebaseAccountDeleter({ apiKey: env.FIREBASE_apiKey });
     identify = async (req) => {
       const idToken = bearerToken(req);
       if (!idToken) return null;
       let token;
-      try { token = await verifyIdToken(idToken); }
+      try {
+        token = await verifyIdToken(idToken);
+        await verifyAccountStatus(idToken, token);
+      }
       catch (err) {
         if (err?.code === 'auth/invalid-id-token') return null;
         throw err;
