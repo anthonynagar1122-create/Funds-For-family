@@ -309,19 +309,12 @@
   }
 
   // ---- Authentication provider boot ----
-  async function boot() {
-    let cfg;
-    try {
-      cfg = await fetch('/api/config', { credentials: 'same-origin' }).then((r) => {
-        if (!r.ok) throw new Error('Application configuration is unavailable');
-        return r.json();
-      });
-    } catch {
+  async function boot(cfg) {
+    if (!cfg || typeof cfg !== 'object') {
       show('signed-out');
       $('#auth-slot').textContent = 'Sign-in configuration could not be loaded. Check your connection and reload.';
       return;
     }
-
     if (cfg.authProvider === 'firebase') {
       await bootFirebase(cfg);
       return;
@@ -501,7 +494,7 @@
   });
   fetch('/api/config', { credentials: 'same-origin' })
     .then((r) => r.ok ? r.json() : Promise.reject(new Error('config unavailable')))
-    .then((cfg) => cfg.authProvider === 'firebase' ? boot() : waitForClerk().then(boot))
+    .then((cfg) => cfg.authProvider === 'firebase' ? boot(cfg) : waitForClerk().then(() => boot(cfg)))
     .catch((err) => {
       $('#auth-slot').textContent = 'Could not load sign-in.';
       console.error(err);
