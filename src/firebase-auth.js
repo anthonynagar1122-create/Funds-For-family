@@ -165,7 +165,7 @@ function createFirebaseAccountStatusVerifier({ apiKey, fetchImpl = globalThis.fe
     if (!Array.isArray(users) || users.length !== 1) throw new FirebaseAuthError();
     const user = users[0];
     const validSince = Number(user.validSince);
-    const validSincePresent = (typeof user.validSince === 'string' && /^\\d+$/.test(user.validSince))
+    const validSincePresent = (typeof user.validSince === 'string' && /^\d+$/.test(user.validSince))
       || (typeof user.validSince === 'number' && Number.isInteger(user.validSince) && user.validSince >= 0);
     if (user.localId !== claims.sub
       || user.disabled !== false
