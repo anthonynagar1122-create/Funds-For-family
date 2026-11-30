@@ -166,7 +166,7 @@ function createFirebaseAccountStatusVerifier({ apiKey, fetchImpl = globalThis.fe
     const user = users[0];
     const validSince = Number(user.validSince);
     if (user.localId !== claims.sub
-      || user.disabled === true
+      || user.disabled !== false
       || user.emailVerified !== true
       || !Number.isFinite(validSince)
       || validSince > claims.auth_time
