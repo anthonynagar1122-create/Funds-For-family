@@ -85,7 +85,7 @@ test('Firebase provider returns 401 for missing or malformed bearer tokens', asy
   const server = app.listen(0, '127.0.0.1');
   await new Promise((r) => server.once('listening', r));
   try {
-    const baseUrl = \`http://127.0.0.1:\${server.address().port}/api/me\`;
+    const baseUrl = `http://127.0.0.1:${server.address().port}/api/me`;
     const anonymous = await fetch(baseUrl);
     assert.equal(anonymous.status, 401);
     const malformed = await fetch(baseUrl, { headers: { authorization: 'Bearer invalid-token' } });
