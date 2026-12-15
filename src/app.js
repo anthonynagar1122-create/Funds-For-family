@@ -25,18 +25,18 @@ const INVITE_ONLY = {
  * Build the Express API.
  * deps:
  *   repo        data access (see src/memory-repo.js for the contract; src/supabase-repo.js in production)
- *   identify    async (req) => { clerkId, name, email } | null   (Clerk in production)
+ *   identify    async (req) => { firebaseUid, name, email } | null   (Firebase Auth in production)
  *   mailer      async ({ to, subject, html }) => void            (Resend in production)
  *   now         () => Date
  *   appUrl      string, used in email links
  *   ownerEmail  string; the member with this email is admitted as admin and verifier
- *   deleteClerkUser async (clerkId) => void; removes the sign-in account after deletion, default no-op
+ *   deleteFirebaseUser async (firebaseUid) => void; removes the sign-in account after deletion, default no-op
  *   admit       async (identity) => boolean; extra admission rule, default none (invite only)
  *   requiredApprovals number, default rules.DEFAULT_REQUIRED_APPROVALS
  */
 function createApp({ repo, identify, mailer = async () => {}, now = () => new Date(), appUrl = 'http://localhost:3000',
   requiredApprovals = rules.DEFAULT_REQUIRED_APPROVALS, logger = console, ownerEmail = '', admit = async () => false,
-  deleteClerkUser = async () => {}, rateLimits = {} }) {
+  deleteFirebaseUser = async () => {}, rateLimits = {} }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '32kb' }));
@@ -93,10 +93,18 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
         return res.status(429).json({ error: 'Too many sign-in attempts. Try again later.' });
       }
       const identity = await identify(req);
-      if (!identity?.clerkId) { authLimit.failed(req); return fail(res, 401, 'Sign in required'); }
+      if (!identity?.firebaseUid) { authLimit.failed(req); return fail(res, 401, 'Sign in required'); }
       const verifiedEmail = String(identity.email ?? '').trim().toLowerCase();
       const isOwnerEmail = Boolean(ownerEmail && verifiedEmail && verifiedEmail === ownerEmail.trim().toLowerCase());
-      let user = await repo.findUserByClerkId(identity.clerkId);
+      let user = await repo.findUserByFirebaseUid(identity.firebaseUid);
+      // Link a verified Firebase account to its existing member row by exact email. This preserves
+      // the member's numeric ID and every financial relationship during the Clerk-to-Firebase transition.
+      if (!user && verifiedEmail) {
+        const existing = await repo.findUserByEmail(verifiedEmail);
+        if (existing && !existing.deletedAt && !existing.firebaseUid) {
+          user = await repo.updateUser(existing.id, { firebaseUid: identity.firebaseUid });
+        }
+      }
       if (user && isOwnerEmail && !user.isAdmin) {
         user = (await repo.updateUser(user.id, { isAdmin: true, isVerifier: true })) ?? user;
       }
@@ -120,12 +128,12 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
           let created = true;
           try {
             user = await repo.createUser({
-              clerkId: identity.clerkId, name: identity.name || 'Member', email: identity.email,
+              firebaseUid: identity.firebaseUid, name: identity.name || 'Member', email: identity.email,
               avatarUrl: identity.avatarUrl ?? null, isAdmin: owner, isVerifier: owner,
             });
           } catch (err) {
-            // A concurrent first request may have created the row (unique clerk_id). Use it if it is there.
-            user = await repo.findUserByClerkId(identity.clerkId);
+            // A concurrent first request may have created or linked the row. Use it if it is there.
+            user = await repo.findUserByFirebaseUid(identity.firebaseUid);
             if (!user) {
               // Nobody was created: give the claimed invite back so it can still be used.
               if (admission.via === 'invite') await repo.updateInvite(admission.invite.id, { acceptedAt: null }).catch(() => {});
@@ -254,7 +262,7 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
     if (reason) return fail(res, 409, reason);
     await repo.deleteAccount(me);
     // After the data is anonymised: remove the sign-in too. A failure must not undo or fail the deletion; log the message only.
-    try { await deleteClerkUser(req.user.clerkId); } catch (err) { logger.error('clerk user delete failed', err?.message); }
+    try { await deleteFirebaseUser(req.user.firebaseUid); } catch (err) { logger.error('Firebase user delete failed', err?.message); }
     res.json({ ok: true });
   });
 
