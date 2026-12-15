@@ -62,7 +62,7 @@ test('does not link or admit an unverified Firebase email', async () => {
   });
 
   await withServer(app, async (baseUrl) => {
-    const response = await fetch(baseUrl + '/me');
+    const response = await fetch(baseUrl + '/api/me');
     assert.equal(response.status, 403);
     assert.equal((await response.json()).code, 'invite_only');
     assert.equal(await repo.findUserByFirebaseUid('firebase_uid_unverified'), null);
