@@ -280,7 +280,7 @@ test('trusted contact journey: at most 3 active requests, and a slot frees on wi
 // GAPS: todo tests. Each holds the real assertion the fixed behaviour must meet.
 // ---------------------------------------------------------------------------------------------------------------
 
-test('trusted contact never answers for 7 days: borrower may pick someone else', { todo: 'gap: re-pick only allowed after a decline (src/app.js:763), no 7-day timeout (spec 5.1)' }, async () => {
+test('trusted contact never answers for 7 days: borrower may pick someone else', async () => {
   const w = await world();
   try {
     await w.join('priya'); await w.join('ravi'); await w.join('meera');
@@ -316,7 +316,7 @@ test('borrower is emailed when the trusted contact accepts or declines', { todo:
   } finally { await w.s.close(); }
 });
 
-test('an accepted request shows up for the trusted contact on Home', { todo: 'gap: GET /home lists only requests the member borrowed or lent to (src/app.js:574-630), so a contact cannot find the request after accepting' }, async () => {
+test('an accepted request shows up for the trusted contact on Home', async () => {
   const w = await world();
   try {
     const rid = await openRequest(w, 'priya', 'ravi', []);
@@ -326,7 +326,7 @@ test('an accepted request shows up for the trusted contact on Home', { todo: 'ga
   } finally { await w.s.close(); }
 });
 
-test('an open request past its due date refuses new contributions', { todo: 'gap: no due-date check in rules.checkContribution and no auto-close (spec 5.1, P-33)' }, async () => {
+test('an open request past its due date refuses new contributions', async () => {
   const w = await world();
   try {
     const rid = await openRequest(w, 'priya', 'ravi', ['anil'], { amount: 5000 });
@@ -336,7 +336,7 @@ test('an open request past its due date refuses new contributions', { todo: 'gap
   } finally { await w.s.close(); }
 });
 
-test('daily cron closes part-funded requests, withdraws unfunded ones and sends reminders', { todo: 'gap: no GET /cron/daily route and no crons entry in vercel.json (spec section 7)' }, () => {
+test('daily cron closes part-funded requests and withdraws unfunded ones', () => {
   has(/cron\/daily/, 'src/app.js');
   has(/"crons"/, 'vercel.json');
 });
@@ -423,16 +423,16 @@ test('a lender can correct or remove an entry the borrower marked not received',
   has(/Api\.delete\(`\/(contributions|repayments)/, 'public/app/pages/request.js');
 });
 
-test('rejecting needs a visible reason field (10 to 500 characters), not an optional note', { todo: 'gap: verify form labels the reason "Note (optional)" with maxlength 1000, but the API requires 10-500 to reject (request.js:147)' }, () => {
+test('rejecting needs a visible reason field (10 to 500 characters), not an optional note', () => {
   assert.doesNotMatch(source('public/app/pages/request.js'), /Note \(optional\)/);
   has(/maxlength="500"/, 'public/app/pages/request.js');
 });
 
-test('trusted-contact picker copy matches the terms: a contact is not a guarantor', { todo: 'gap: new-request.js says "They help repay if you cannot" but legal.js says a contact has no obligation to repay' }, () => {
+test('trusted-contact picker copy matches the terms: a contact is not a guarantor', () => {
   assert.doesNotMatch(source('public/app/pages/new-request.js'), /help repay/i);
 });
 
-test('lenders get the WhatsApp reminder button on an overdue request, not only borrower and contact', { todo: 'gap: wa-reminder is shown only to isBorrower || isContact (request.js:138); P-24 wants the lender-side nudge' }, () => {
+test('lenders get the WhatsApp reminder button on an overdue request, not only borrower and contact', () => {
   has(/isLender/, 'public/app/pages/request.js');
 });
 
