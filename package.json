@@ -13,7 +13,8 @@
     "dev": "node --watch src/server.js",
     "test": "node --test test/*.test.js test/pages/*.test.js",
     "test:integration": "node --test test/integration/*.test.js",
-    "build": "npm test"
+    "build": "npm run test:unit",
+    "test:unit": "node --test test/activity.test.js test/api-phase-b.test.js test/api.test.js test/app-wiring.test.js test/card-model.test.js test/config.test.js test/clerk-proxy.test.js test/clerk-rewrite.test.js test/detail-wiring.test.js test/feed-cards.test.js test/final-fixes.test.js test/financial-atomicity.test.js test/firebase-auth.test.js test/firebase-identity-linking.test.js test/invites.test.js test/landing-copy.test.js test/money.test.js test/rate-limit.test.js test/repo-contract.test.js test/rules.test.js test/security.test.js test/seo.test.js test/sw.test.js test/utr-required.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
