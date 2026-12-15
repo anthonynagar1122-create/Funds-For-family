@@ -96,6 +96,7 @@
     const can = (aid) => card.actions.some((a) => a.id === aid);
     const isBorrower = me.id === r.borrowerId;
     const isContact = me.id === r.trustedContactId;
+    const isLender = lenders.some((l) => l.userId === me.id);
     const repayable = can('repay');
     const payTo = r.payTo || [];
     const payFor = (uid) => payTo.find((t) => t.userId === uid) || null;
@@ -110,6 +111,7 @@
         ${isBorrower && c.status === 'sent' ? `<span class="row-actions">
           <button class="btn btn-sm btn-primary" type="button" data-confirm-contribution="${esc(c.id)}">Confirm</button>
           <button class="btn btn-sm btn-ghost" type="button" data-notreceived-contribution="${esc(c.id)}">Not received</button></span>` : ''}
+        ${me.id === c.contributorId && c.status === 'sent' ? `<span class="row-actions"><a class="btn btn-sm btn-ghost" href="${esc(waLink(`Hi ${name(r.borrowerId)}, I recorded my contribution for “${r.purpose}”. Please confirm once you have received it. Funds For Family only records the transfer; it does not move money.`))}" target="_blank" rel="noopener noreferrer">Ask borrower to confirm</a></span>` : ''}
         ${me.id === c.contributorId && c.status === 'not_received' ? fixControls('contribution', c) : ''}</li>`;
     const repaymentRow = (p) => `<li id="repayment-${esc(p.id)}" tabindex="-1">${esc(name(p.payerId))} to ${esc(name(p.lenderId))} · ${money(p.amountCents)} · ${esc(p.status)}${utr(p)}
         ${me.id === p.lenderId && p.status === 'sent' ? `<span class="row-actions">
@@ -133,7 +135,7 @@
     const ownerHtml = ownerActs.length ? `<section class="panel owner-actions" aria-labelledby="owner-title"><h2 id="owner-title">Manage your request</h2>
         ${ownerHas('repick-contact') ? `<div class="field"><label for="repick-contact">Choose another trusted contact</label>
           <select id="repick-contact"><option value="">Loading…</option></select>
-          <p class="hint">${esc(name(r.trustedContactId))} declined. Pick someone you are mutually connected with.</p>
+          <p class="hint">${r.status === "contact_declined" ? `${esc(name(r.trustedContactId))} declined.` : "Your current trusted contact has not responded for 7 days."} Choose another mutual connection. A trusted contact is informed, not a guarantor.</p>
           <button class="btn btn-primary" type="button" id="repick-send">Send to this contact</button></div>` : ''}
         <div class="row-actions">
           ${ownerHas('withdraw') ? '<button class="btn btn-secondary" type="button" data-owner="withdraw">Withdraw request</button>' : ''}
@@ -150,8 +152,9 @@
     root.innerHTML = `
       <p><a href="#/home">← Back to home</a></p>
       <h1 id="detail-title" tabindex="-1">${esc(r.purpose)}</h1>
-      <div class="meta">${statusBadge(r.status)}<span>Requested by ${esc(name(r.borrowerId))}</span><span>Trusted contact: ${esc(name(r.trustedContactId))}</span></div>
+      <div class="meta">${statusBadge(r.status)}<span>Requested by ${esc(name(r.borrowerId))}</span><span>Trusted contact: ${esc(name(r.trustedContactId))} (informed, not a guarantor)</span></div>
       <div class="meta"><span>Amount ${money(r.principalCents)}</span><span>Repay by ${esc(r.repaymentDate)}</span>
+      ${r.borrowerTrust ? `<section class="panel trust-summary" aria-labelledby="borrower-trust-title"><h2 id="borrower-trust-title">Borrower history</h2><p>Member since ${esc(r.borrowerTrust.memberSince || "—")}</p><p>${esc(r.borrowerTrust.repaidCount)} requests repaid · ${esc(r.borrowerTrust.repaidOnTimeCount)} repaid by the agreed date</p></section>` : ''}
         ${r.daysOverdue > 0 ? `<span>${esc(r.daysOverdue)} days overdue</span>` : ''}</div>
       ${r.status === 'repaid' ? '<p id="repaid-banner" class="banner-quiet" role="status">This request has been repaid in full. Thank you.</p>' : ''}
       ${r.rejectionReason && isBorrower ? `<p class="error" id="rejection-reason">Reason given: ${esc(r.rejectionReason)}</p>` : ''}
@@ -160,16 +163,17 @@
         <div class="progress" role="progressbar" aria-label="Funding progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
           <span class="progress-confirmed" style="width:${pct}%"></span><span class="progress-pending" style="width:${pendPct}%"></span></div>
         <p class="muted">${money(confirmed)} confirmed · ${money(pending)} pending · of ${money(r.principalCents)}</p>` : ''}
-      ${r.status === 'overdue' && (isBorrower || isContact) ? `<p><a class="btn btn-secondary wa-reminder" href="${esc(waLink(overdueText))}" target="_blank" rel="noopener noreferrer">Send a reminder on WhatsApp</a></p>` : ''}
+      ${r.status === 'overdue' && (isBorrower || isContact || isLender) ? `<p><a class="btn btn-secondary wa-reminder" href="${esc(waLink(overdueText))}" target="_blank" rel="noopener noreferrer">Send a reminder on WhatsApp</a></p>` : ''}
       ${can('contact-accept') ? `
         <div class="row-actions" style="margin-top:16px">
           <button class="btn btn-primary" type="button" data-contact="accept">Accept</button>
           <button class="btn btn-secondary" type="button" data-contact="decline">Decline</button></div>` : ''}
       <h2>Verification</h2>
       <ul class="list">${(r.verifications || []).length ? r.verifications.map((v) => `<li>${v.decision === 'approve' ? 'Approved' : 'Rejected'}${v.note ? ': ' + esc(v.note) : ''}</li>`).join('') : '<li class="muted">No decisions yet. Two approvals are needed.</li>'}</ul>
+      ${r.waitingForVerificationTeam ? '<p class="banner-quiet" role="status">Waiting for the verification team. The owner needs to appoint enough independent verifiers before this request can move forward.</p>' : ''}
       ${can('verify-approve') ? `
         <form id="verify-form" class="form" style="margin-top:16px">
-          <div class="field"><label for="v-note">Note (optional)</label><textarea id="v-note" rows="2" maxlength="1000"></textarea></div>
+          <div class="field"><label for="v-note">Reason if rejecting (10–500 characters)</label><textarea id="v-note" rows="2" maxlength="500" aria-describedby="v-hint v-error"></textarea><p class="hint" id="v-hint">Optional when approving; required when rejecting.</p><p class="error" id="v-error" role="alert"></p></div>
           <div class="row-actions">
             <button class="btn btn-primary" name="decision" value="approve" type="submit">Approve purpose</button>
             <button class="btn btn-secondary" name="decision" value="reject" type="submit">Reject</button>
@@ -294,9 +298,24 @@
       if (target) { target.scrollIntoView({ block: 'center' }); target.focus({ preventScroll: true }); }
     }
 
-    root.querySelector('#verify-form')?.addEventListener('submit', (ev) => {
+    root.querySelector('#verify-form')?.addEventListener('submit', async (ev) => {
       ev.preventDefault();
-      act(`/requests/${id}/verify`, { decision: ev.submitter.value, note: root.querySelector('#v-note').value }, 'Decision recorded');
+      const decision = ev.submitter.value;
+      const note = root.querySelector('#v-note');
+      const error = root.querySelector('#v-error');
+      const reason = note.value.trim();
+      error.textContent = '';
+      note.removeAttribute('aria-invalid');
+      if (decision === 'reject' && (reason.length < 10 || reason.length > 500)) {
+        error.textContent = 'Give a clear rejection reason of 10 to 500 characters.';
+        note.setAttribute('aria-invalid', 'true');
+        note.focus();
+        return;
+      }
+      const buttons = [...ev.currentTarget.querySelectorAll('button[type="submit"]')];
+      buttons.forEach((b) => { b.disabled = true; });
+      try { await window.Api.post(`/requests/${id}/verify`, { decision, reason }); toast('Decision recorded'); rerender(); }
+      catch (err) { error.textContent = err.message; buttons.forEach((b) => { b.disabled = false; }); }
     });
 
     const fundForm = root.querySelector('#fund-form');
