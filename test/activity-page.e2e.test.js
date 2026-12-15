@@ -1,5 +1,5 @@
 'use strict';
-// Loop A browser test: "My activity" page, with MOCKED Clerk and MOCKED /api/activity.
+// Loop A browser test: "My activity" page, with MOCKED Firebase Auth and MOCKED /api/activity.
 // Proves the rendering against exit criteria 1–3 of .loop/activity-ledger/spec.md.
 const { routeFirebase } = require('./helpers/firebase-stub');
 const test = require('node:test');
