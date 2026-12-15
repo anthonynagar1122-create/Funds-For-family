@@ -23,7 +23,7 @@ Requirements: Node.js 22+.
 
 ```bash
 npm install
-cp .env.example .env      # fill in the Supabase, Firebase Admin and Resend values
+cp .env.example .env      # fill in the Supabase, Firebase web configuration and Resend values
 npm test                  # unit and API tests (no external services needed)
 npm start                 # http://localhost:3000
 ```
@@ -31,7 +31,7 @@ npm start                 # http://localhost:3000
 The database schema and subsequent changes are versioned in `supabase/migrations/`. Apply all migrations in order with the Supabase CLI (`supabase db push`) against the intended environment. Do not apply staging-only test data or credentials to production. The security preview branch currently includes atomic financial ledger migrations (0004–0005), audited Admin/Support workflows (0006), and audit actor foreign-key indexes (0007).
 
 ## Deploy
-See [docs/05-integration.md](docs/05-integration.md#deployment-order). In short: migrate Supabase, set Firebase client configuration, Firebase Admin service-account credentials and Resend keys, import the repo into Vercel, then promote a verifier with `node scripts/make-verifier.js <email>`.
+See [docs/05-integration.md](docs/05-integration.md#deployment-order). In short: migrate Supabase, set Firebase client configuration and Resend keys, import the repo into Vercel, then promote a verifier with `node scripts/make-verifier.js <email>`.
 
 ## Project status
 Pre-launch. Interest is disabled pending owner and legal/compliance review. Verification threshold (2 approvals) and feed rule (followings and followers) remain product rules to validate. See `docs/01-idea.md`.
