@@ -20,7 +20,7 @@
       case 'fix_repayment': return { title: `${who} says your${amt} repayment has not arrived`, cta: 'Fix' };
       case 'contact_decision': return { title: `${who} asked you to be their trusted contact`, cta: 'Decide' };
       case 'verify': return { title: n.otherName ? `Verify a request from ${who}` : 'Verify a request', cta: 'Verify' };
-      case 'repick_contact': return { title: `${who} declined. Choose another trusted contact`, cta: 'Choose' };
+      case 'repick_contact': return { title: n.reason === 'no_response' ? `${who} has not responded for 7 days. Choose another trusted contact` : `${who} declined. Choose another trusted contact`, cta: 'Choose' };
       default: return { title: 'Needs your attention', cta: 'Open' };
     }
   }
