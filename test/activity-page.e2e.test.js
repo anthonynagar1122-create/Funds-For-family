@@ -53,8 +53,8 @@ test('the activity page has four groups: borrowing, lending, repayments, roles',
   const ctx = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   page.setDefaultTimeout(3000);
-  await routeClerk(page, CLERK_STUB);
-  await page.route('**/api/config', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ clerkPublishableKey: 'pk_test_mock' }) }));
+  await routeFirebase(page);
+  await page.route('**/api/config', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ firebaseConfig: { apiKey: 'mock-api-key', authDomain: 'funds-for-family.firebaseapp.com', projectId: 'funds-for-family' } }) }));
   await page.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ user: { id: 9, name: 'Member', email: 'm@example.com', isVerifier: false } }) }));
   await page.route('**/api/activity', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(EMPTY) }));
   await page.goto(`http://127.0.0.1:${server.address().port}/app/#activity`, { waitUntil: 'load' });
@@ -69,8 +69,8 @@ test('an empty ledger shows an empty state in every group, not an error', { skip
   const ctx = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   page.setDefaultTimeout(3000);
-  await routeClerk(page, CLERK_STUB);
-  await page.route('**/api/config', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ clerkPublishableKey: 'pk_test_mock' }) }));
+  await routeFirebase(page);
+  await page.route('**/api/config', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ firebaseConfig: { apiKey: 'mock-api-key', authDomain: 'funds-for-family.firebaseapp.com', projectId: 'funds-for-family' } }) }));
   await page.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ user: { id: 9, name: 'Member', email: 'm@example.com', isVerifier: false } }) }));
   await page.route('**/api/activity', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(EMPTY) }));
   await page.goto(`http://127.0.0.1:${server.address().port}/app/#activity`, { waitUntil: 'load' });
@@ -85,8 +85,8 @@ test('each activity row links to its request detail page', { skip }, async () =>
   const ctx = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   page.setDefaultTimeout(3000);
-  await routeClerk(page, CLERK_STUB);
-  await page.route('**/api/config', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ clerkPublishableKey: 'pk_test_mock' }) }));
+  await routeFirebase(page);
+  await page.route('**/api/config', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ firebaseConfig: { apiKey: 'mock-api-key', authDomain: 'funds-for-family.firebaseapp.com', projectId: 'funds-for-family' } }) }));
   await page.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ user: { id: 9, name: 'Member', email: 'm@example.com', isVerifier: false } }) }));
   await page.route('**/api/activity', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...EMPTY, lending: [ROW] }) }));
   await page.goto(`http://127.0.0.1:${server.address().port}/app/#activity`, { waitUntil: 'load' });
@@ -100,8 +100,8 @@ test('the activity page never shows an email address', { skip }, async () => {
   const ctx = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   page.setDefaultTimeout(3000);
-  await routeClerk(page, CLERK_STUB);
-  await page.route('**/api/config', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ clerkPublishableKey: 'pk_test_mock' }) }));
+  await routeFirebase(page);
+  await page.route('**/api/config', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ firebaseConfig: { apiKey: 'mock-api-key', authDomain: 'funds-for-family.firebaseapp.com', projectId: 'funds-for-family' } }) }));
   await page.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ user: { id: 9, name: 'Member', email: 'm@example.com', isVerifier: false } }) }));
   await page.route('**/api/activity', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...EMPTY, lending: [ROW] }) }));
   await page.goto(`http://127.0.0.1:${server.address().port}/app/#activity`, { waitUntil: 'load' });
