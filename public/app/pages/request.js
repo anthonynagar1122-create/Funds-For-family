@@ -154,8 +154,8 @@
       <h1 id="detail-title" tabindex="-1">${esc(r.purpose)}</h1>
       <div class="meta">${statusBadge(r.status)}<span>Requested by ${esc(name(r.borrowerId))}</span><span>Trusted contact: ${esc(name(r.trustedContactId))} (informed, not a guarantor)</span></div>
       <div class="meta"><span>Amount ${money(r.principalCents)}</span><span>Repay by ${esc(r.repaymentDate)}</span>
-      ${r.borrowerTrust ? `<section class="panel trust-summary" aria-labelledby="borrower-trust-title"><h2 id="borrower-trust-title">Borrower history</h2><p>Member since ${esc(r.borrowerTrust.memberSince || "—")}</p><p>${esc(r.borrowerTrust.repaidCount)} requests repaid · ${esc(r.borrowerTrust.repaidOnTimeCount)} repaid by the agreed date</p></section>` : ''}
         ${r.daysOverdue > 0 ? `<span>${esc(r.daysOverdue)} days overdue</span>` : ''}</div>
+      ${r.borrowerTrust ? `<section class="panel trust-summary" aria-labelledby="borrower-trust-title"><h2 id="borrower-trust-title">Borrower history</h2><p>Member since ${esc(r.borrowerTrust.memberSince || "—")}</p><p>${esc(r.borrowerTrust.repaidCount)} requests repaid · ${esc(r.borrowerTrust.repaidOnTimeCount)} repaid by the agreed date</p></section>` : ''}
       ${r.status === 'repaid' ? '<p id="repaid-banner" class="banner-quiet" role="status">This request has been repaid in full. Thank you.</p>' : ''}
       ${r.rejectionReason && isBorrower ? `<p class="error" id="rejection-reason">Reason given: ${esc(r.rejectionReason)}</p>` : ''}
       ${ownerHtml}
