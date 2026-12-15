@@ -130,10 +130,10 @@
   }
 
   // ---- Profile and statement ----
-  let clerkInstance = null;
+  let firebaseAuth = null;
   async function signOut() {
     await Api.clearSaved().catch(() => {});
-    if (clerkInstance) await clerkInstance.signOut();
+    if (firebaseAuth) await firebaseAuth.signOut();
   }
   async function renderProfile(sub) {
     show('view-profile');
@@ -321,59 +321,102 @@
     return Router.start();
   }
 
-  // ---- Clerk sign-in ----
+  // ---- Firebase sign-in ----
   async function boot() {
     let cfg;
     try { cfg = await fetch('/api/config').then((r) => r.json()); }
-    catch (err) {
-      // Offline: open from the last saved view. No sign-in widget is available without the network.
+    catch {
       try { await loadUsers(); route(); } catch { show('signed-out'); toast('You are offline.'); }
       return;
     }
-    if (!cfg.clerkPublishableKey) { $('#auth-slot').textContent = 'Sign-in is not configured.'; show('signed-out'); return; }
-    // Live keys reach Clerk through the same-origin proxy; development keys do not need it.
-    const clerk = new window.Clerk(cfg.clerkPublishableKey, cfg.clerkProxyUrl ? { proxyUrl: cfg.clerkProxyUrl } : undefined);
-    await clerk.load();
-    clerkInstance = clerk;
-    const mountAuth = () => {
-      if (clerk.user) {
-        clerk.mountUserButton(document.getElementById('auth-slot'));
-      } else {
-        $('#auth-slot').innerHTML = '<button class="btn btn-secondary" id="top-sign-in" type="button">Sign in</button>';
-        $('#top-sign-in').addEventListener('click', () => clerk.openSignIn());
-      }
+    if (!cfg.firebaseConfig?.apiKey || !cfg.firebaseConfig?.projectId) {
+      $('#auth-status').textContent = 'Firebase sign-in is not configured.';
+      show('signed-out');
+      return;
+    }
+    if (!window.firebase?.auth) {
+      $('#auth-status').textContent = 'Firebase sign-in could not load. Refresh and try again.';
+      show('signed-out');
+      return;
+    }
+    const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg.firebaseConfig);
+    firebaseAuth = app.auth();
+    window.FF_AUTH = firebaseAuth;
+
+    const mountAuth = (user) => {
+      const slot = $('#auth-slot');
+      if (!user) { slot.textContent = ''; return; }
+      slot.innerHTML = '<span class="muted">' + esc(user.email || 'Signed in') + '</span> <button class="btn btn-secondary btn-sm" id="top-sign-out" type="button">Sign out</button>';
+      $('#top-sign-out').addEventListener('click', () => signOut().catch((err) => toast(err.message)));
     };
-    // One refresh at a time. Clerk calls the listener as soon as it is added (and again on every sign-in
-    // change), so overlapping calls are coalesced: a call that arrives while one is running schedules a single
-    // re-run afterwards and shares its promise. /me is never fetched twice at once.
+
+    $('#auth-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const email = $('#auth-email').value.trim();
+      const password = $('#auth-password').value;
+      $('#sign-in').disabled = true;
+      $('#auth-status').textContent = 'Signing in…';
+      try {
+        await firebaseAuth.signInWithEmailAndPassword(email, password);
+        $('#auth-status').textContent = '';
+      } catch (err) {
+        $('#auth-status').textContent = err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password'
+          ? 'Email or password is incorrect.' : (err.message || 'Could not sign in.');
+      } finally { $('#sign-in').disabled = false; }
+    });
+
+    $('#create-account').addEventListener('click', async () => {
+      const email = $('#auth-email').value.trim();
+      const password = $('#auth-password').value;
+      if (!email || password.length < 8) {
+        $('#auth-status').textContent = 'Enter your email and a password with at least 8 characters.';
+        return;
+      }
+      $('#create-account').disabled = true;
+      try {
+        const credential = await firebaseAuth.createUserWithEmailAndPassword(email, password);
+        await credential.user.sendEmailVerification();
+        await firebaseAuth.signOut();
+        $('#auth-status').textContent = 'Account created. Verify your email using the link we sent, then sign in. You will also need an invitation.';
+      } catch (err) {
+        $('#auth-status').textContent = err.code === 'auth/email-already-in-use'
+          ? 'An account already exists for this email. Sign in instead.' : (err.message || 'Could not create account.');
+      } finally { $('#create-account').disabled = false; }
+    });
+
     let inFlight = null;
     let again = false;
-    const refreshOnce = async () => {
-      mountAuth();
-      if (!clerk.user) { me = null; Api.clearSaved().catch(() => {}); show('signed-out'); return; }
+    const refreshOnce = async (user) => {
+      mountAuth(user);
+      if (!user) { me = null; await Api.clearSaved().catch(() => {}); show('signed-out'); return; }
+      if (!user.emailVerified) {
+        me = null;
+        show('signed-out');
+        $('#auth-status').textContent = 'Verify your email before continuing. Open the link in your inbox, then sign in again.';
+        return;
+      }
       try { await loadUsers(); await route(); }
       catch (err) {
         if (err.code === 'invite_only') { me = null; show('view-not-invited'); return; }
         toast(err.message);
       }
     };
-    const refresh = () => {
+    const refresh = (user) => {
       if (inFlight) { again = true; return inFlight; }
       inFlight = (async () => {
-        try { do { again = false; await refreshOnce(); } while (again); }
-        finally { inFlight = null; }
+        try {
+          let current = user;
+          do {
+            again = false;
+            await refreshOnce(current);
+            current = firebaseAuth.currentUser;
+          } while (again);
+        } finally { inFlight = null; }
       })();
       return inFlight;
     };
-    $('#sign-in').addEventListener('click', () => clerk.openSignIn());
-    clerk.addListener(refresh);
-    await refresh();
+    firebaseAuth.onAuthStateChanged((user) => { refresh(user).catch((err) => toast(err.message)); });
   }
 
-  const wait = () => new Promise((resolve) => {
-    if (window.Clerk) return resolve();
-    const t = setInterval(() => { if (window.Clerk) { clearInterval(t); resolve(); } }, 50);
-    setTimeout(() => { clearInterval(t); resolve(); }, 10000);
-  });
   wait().then(boot).catch((err) => { $('#auth-slot').textContent = 'Could not load sign-in.'; console.error(err); show('signed-out'); });
 })();
