@@ -340,7 +340,7 @@ test('daily cron is secret-protected and closes due part-funded requests while w
   const w = await world({ cronSecret: 'test-cron-secret' });
   try {
     const fundedId = await openRequest(w, 'priya', 'ravi', ['anil'], { repaymentDate: '2026-12-01' });
-    await w.repo.addContribution({ requestId: fundedId, contributorId: w.id.anil, amountCents: 10000, status: 'confirmed' });
+    await w.s.repo.addContribution({ requestId: fundedId, contributorId: w.id.anil, amountCents: 10000, status: 'confirmed' });
     const emptyId = await openRequest(w, 'meera', 'tara', [], { repaymentDate: '2026-12-01' });
     w.s.setNow(new Date('2026-12-02T12:00:00Z'));
     assert.equal((await w.call(null, 'GET', '/cron/daily')).status, 401);
