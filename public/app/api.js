@@ -12,10 +12,15 @@
 
   // path is relative to /api, e.g. Api.get('/feed'). opts.headers adds headers (for example x-invite-token).
   async function request(method, path, body, opts = {}) {
+    const headers = { 'content-type': 'application/json', ...(opts.headers || {}) };
+    if (window.FF_AUTH?.currentUser) {
+      const token = await window.FF_AUTH.currentUser.getIdToken();
+      headers.authorization = 'Bearer ' + token;
+    }
     const res = await fetch(`/api${path}`, {
       method,
       credentials: 'same-origin',
-      headers: { 'content-type': 'application/json', ...(opts.headers || {}) },
+      headers,
       body: body === undefined || body === null ? undefined : JSON.stringify(body),
     });
     // The service worker marks answers it served from its saved copy.
