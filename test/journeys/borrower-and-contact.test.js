@@ -336,9 +336,24 @@ test('an open request past its due date refuses new contributions', async () => 
   } finally { await w.s.close(); }
 });
 
-test('daily cron closes part-funded requests and withdraws unfunded ones', () => {
-  has(/cron\/daily/, 'src/app.js');
-  has(/"crons"/, 'vercel.json');
+test('daily cron is secret-protected and closes due part-funded requests while withdrawing unfunded ones', async () => {
+  const w = await world({ cronSecret: 'test-cron-secret' });
+  try {
+    const fundedId = await openRequest(w, 'priya', 'ravi', ['anil'], { repaymentDate: '2026-12-01' });
+    await w.repo.addContribution({ requestId: fundedId, contributorId: w.id.anil, amountCents: 10000, status: 'confirmed' });
+    const emptyId = await openRequest(w, 'meera', 'tara', [], { repaymentDate: '2026-12-01' });
+    w.s.setNow(new Date('2026-12-02T12:00:00Z'));
+    assert.equal((await w.call(null, 'GET', '/cron/daily')).status, 401);
+    assert.equal((await w.call(null, 'GET', '/cron/daily', null, undefined, { authorization: 'Bearer wrong' })).status, 401);
+    const run = await w.call(null, 'GET', '/cron/daily', null, undefined, { authorization: 'Bearer test-cron-secret' });
+    assert.equal(run.status, 200, JSON.stringify(run.body));
+    assert.deepEqual([run.body.funded, run.body.withdrawn], [1, 1]);
+    assert.equal((await w.call('priya', 'GET', `/requests/${fundedId}`)).body.request.status, 'funded');
+    assert.equal((await w.call('meera', 'GET', `/requests/${emptyId}`)).body.request.status, 'withdrawn');
+    const again = await w.call(null, 'GET', '/cron/daily', null, undefined, { authorization: 'Bearer test-cron-secret' });
+    assert.deepEqual([again.body.funded, again.body.withdrawn], [0, 0]);
+    has(/"crons"/, 'vercel.json');
+  } finally { await w.s.close(); }
 });
 
 test('email sending is behind an EMAIL_ENABLED switch that defaults to off', () => {
