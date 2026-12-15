@@ -52,7 +52,8 @@
     const needs = data.needsYou || [];
     const mine = data.myRequests || [];
     const lending = data.myLending || [];
-    if (needs.length + mine.length + lending.length === 0) {
+    const trustedContactRequests = data.myTrustedContactRequests || [];
+    if (needs.length + mine.length + lending.length + trustedContactRequests.length === 0) {
       root.innerHTML = `<h1 id="home-title" tabindex="-1">Home</h1>
         <div class="panel" id="home-empty">
           <h2>Nothing here yet</h2>
@@ -73,7 +74,8 @@
     root.innerHTML = `<h1 id="home-title" tabindex="-1">Home</h1>
       <section aria-labelledby="needs-title"><h2 id="needs-title">Needs you (<span id="needs-count">${needs.length}</span>)</h2>${needsHtml}</section>
       <section aria-labelledby="mine-title"><h2 id="mine-title">My requests</h2>${mine.length ? `<ul class="cards" id="my-requests">${mine.map(requestCard).join('')}</ul>` : '<p class="empty">You have no requests.</p>'}</section>
-      <section aria-labelledby="lend-title"><h2 id="lend-title">My lending</h2>${lending.length ? `<ul class="cards" id="my-lending">${lending.map(lendingCard).join('')}</ul>` : '<p class="empty">You have not lent anything.</p>'}</section>`;
+      <section aria-labelledby="lend-title"><h2 id="lend-title">My lending</h2>${lending.length ? `<ul class="cards" id="my-lending">${lending.map(lendingCard).join('')}</ul>` : '<p class="empty">You have not lent anything.</p>'}</section>
+      ${trustedContactRequests.length ? `<section aria-labelledby="contact-title"><h2 id="contact-title">Requests where you are a trusted contact</h2><ul class="cards" id="trusted-contact-requests">${trustedContactRequests.map(requestCard).join('')}</ul><p class="muted">You are kept informed. You are not responsible for repaying someone else’s loan.</p></section>` : ''}`;
   }
 
   window.HomePage = { render, needText };
