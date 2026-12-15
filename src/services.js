@@ -46,7 +46,7 @@ function buildProductionApp(env = process.env) {
     repo,
     identify,
     mailer,
-    deleteFirebaseUser: async (firebaseUid) => { await firebase.deleteUser(firebaseUid); },
+    deleteFirebaseUser: async (firebaseUid, idToken) => { await firebase.deleteUser(firebaseUid, idToken); },
     ownerEmail: env.OWNER_EMAIL || '',
     appUrl: env.APP_URL || 'http://localhost:3000',
     requiredApprovals: env.REQUIRED_APPROVALS ? Number(env.REQUIRED_APPROVALS) : undefined,
