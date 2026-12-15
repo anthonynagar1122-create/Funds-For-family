@@ -3,6 +3,9 @@
   "framework": null,
   "buildCommand": null,
   "outputDirectory": "public",
+  "crons": [
+    { "path": "/api/cron/daily", "schedule": "0 2 * * *" }
+  ],
   "functions": {
     "api/index.js": {
       "maxDuration": 15
