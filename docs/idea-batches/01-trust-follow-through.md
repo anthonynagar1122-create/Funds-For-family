@@ -17,7 +17,7 @@ Scope: first ten user-facing ideas for the existing Funds For Family product. Th
 
 | # | Idea | Member value | Acceptance criteria |
 |---|---|---|---|
-| 01 | Trusted-contact response window | A borrower is not blocked forever when a contact does not respond. | After 7 full days in `awaiting_contact`, borrower can choose another eligible mutual contact; before then the change is unavailable; history remains auditable. |
+| 01 | Trusted-contact response window | A borrower is not blocked forever when a contact does not respond. | After 7 full days in `awaiting_contact`, borrower can choose another eligible mutual contact; before then the change is unavailable; the new contact must be a different mutual connection. |
 | 02 | Accepted-contact Home visibility | A trusted contact can find the request after accepting. | Accepted requests appear in the contact's Home and open to the same request detail; unrelated requests remain hidden. |
 | 03 | Due-date guardrails | Requests do not continue collecting contributions after their due date. | Contributions are rejected on/after due date; daily job closes part-funded requests at confirmed amounts and withdraws unfunded requests; job is secret-protected and idempotent. |
 | 04 | Private overdue status | Members are not publicly shamed by overdue labels. | Only borrower, trusted contact and lenders see overdue status and overdue days; other mutuals see funded. |
