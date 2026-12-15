@@ -8,7 +8,7 @@ const { createMemoryRepo } = require('../../src/memory-repo');
 
 const DEFAULT_NOW = new Date('2026-11-20T12:00:00Z');
 
-async function setup({ admitAll = true, ownerEmail = '', now = DEFAULT_NOW, repo = createMemoryRepo(), deleteClerkUser } = {}) {
+async function setup({ admitAll = true, ownerEmail = '', now = DEFAULT_NOW, repo = createMemoryRepo(), deleteClerkUser, cronSecret = '' } = {}) {
   const sent = [];
   const logged = [];
   const clock = { now };
@@ -17,6 +17,7 @@ async function setup({ admitAll = true, ownerEmail = '', now = DEFAULT_NOW, repo
     now: () => clock.now,
     mailer: async (m) => { sent.push(m); },
     ownerEmail,
+    cronSecret,
     ...(deleteClerkUser ? { deleteClerkUser } : {}),
     admit: async () => admitAll,
     identify: async (req) => {
@@ -36,7 +37,7 @@ async function setup({ admitAll = true, ownerEmail = '', now = DEFAULT_NOW, repo
   // rule (P-46: optional, but unique when given). Tests that need a specific UTR, or none, pass `utr` themselves.
   let fixtureUtr = 0;
   const withUtr = (method, p, body) => {
-    if (method !== 'POST' || !/\/(contributions|repayments)$/.test(p) || !body || typeof body !== 'object') return body;
+    if (method !== 'POST' || !/\\/(contributions|repayments)$/.test(p) || !body || typeof body !== 'object') return body;
     if (Object.prototype.hasOwnProperty.call(body, 'utr')) return body;
     fixtureUtr += 1;
     return { ...body, utr: `FIXTURE${String(fixtureUtr).padStart(8, '0')}` };
