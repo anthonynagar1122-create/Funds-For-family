@@ -5,7 +5,7 @@
 | Service | Responsibility | Credentials / configuration | Release status |
 |---|---|---|---|
 | Supabase | PostgreSQL, transactional ledger, audit history | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (legacy `SUPABASE_SERVICE_ROLE_KEY` is accepted) | Staging project exists; migrations 0001–0007 are recorded there |
-| Clerk | Authentication and session verification | `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Existing application; production sign-in acceptance remains pending |
+| Firebase Authentication | User sign-in and verified identity | `FIREBASE_apiKey`, `FIREBASE_authDomain`, `FIREBASE_projectId`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY` | Migration branch; preview acceptance required |
 | Resend | Invites and notifications | `RESEND_API_KEY`, `EMAIL_FROM` | Configure a verified sender before enabling email delivery |
 | Vercel | Preview and production hosting | Application variables below | Existing project; deployment of the current security branch is intentionally deferred |
 | GitHub Actions | Unit, browser and staging integration checks | GitHub Environment `staging` secrets | Unit/browser and dependency gates run in CI; staging gate awaits secrets |
@@ -22,14 +22,18 @@ Set secrets in their target consoles; never commit them or paste them into chat.
 
 ### Vercel Preview variables
 
-Set the following for the security branch only, with Preview as the target:
+Set the following for the Firebase migration branch only, with Preview as the target:
 
 | Variable | Value / rule |
 |---|---|
 | `SUPABASE_URL` | Staging project URL |
 | `SUPABASE_SECRET_KEY` | Staging service-role/secret key; mark Sensitive |
-| `CLERK_PUBLISHABLE_KEY` | Existing app's publishable key |
-| `CLERK_SECRET_KEY` | Existing server-side secret; mark Sensitive |
+| `FIREBASE_apiKey` | Firebase Web API key |
+| `FIREBASE_authDomain` | Firebase Authentication domain |
+| `FIREBASE_projectId` | Firebase project ID |
+| `FIREBASE_appId` | Firebase Web app ID |
+| `FIREBASE_ADMIN_CLIENT_EMAIL` | Firebase service-account client email; mark Sensitive |
+| `FIREBASE_ADMIN_PRIVATE_KEY` | Firebase service-account private key; mark Sensitive |
 | `APP_URL` | The matching Preview origin |
 
 Do not copy the staging URL or key into Production. Do not replace existing production values as part of the Preview setup.
@@ -74,7 +78,7 @@ Deployments are intentionally deferred until the planned deployment window. Befo
 3. Reconcile migration history, then run the staging-only database integration workflow.
 4. Require the unit/API/browser checks, dependency audit and database integration checks to pass.
 5. Deploy a fresh Preview for the exact reviewed commit; do not treat the older Preview as evidence for newer commits.
-6. Complete Clerk sign-in, member/admin/verifier role access, support assignment, financial create/correct/confirm, keyboard, mobile, 200% zoom and reduced-motion acceptance using synthetic staging users.
+6. Complete Firebase email/password sign-in, verified-email enforcement, existing-member linking, member/admin/verifier role access, support assignment, financial create/correct/confirm, keyboard, mobile, 200% zoom and reduced-motion acceptance using synthetic staging users.
 7. Review logs, audit trails, error monitoring and security/performance advisors.
 8. Obtain explicit owner approval before merging or promoting any build to Production.
 
@@ -86,8 +90,8 @@ No step in this checklist authorizes a production migration, production secret c
 |---|---|
 | `SUPABASE_URL` | Supabase project URL |
 | `SUPABASE_SECRET_KEY` | Server-only database access; legacy `SUPABASE_SERVICE_ROLE_KEY` is accepted |
-| `CLERK_PUBLISHABLE_KEY` | Browser sign-in configuration exposed through `/api/config` |
-| `CLERK_SECRET_KEY` | Server-side session verification |
+| `FIREBASE_apiKey`, `FIREBASE_authDomain`, `FIREBASE_projectId`, `FIREBASE_appId` | Browser sign-in configuration exposed through `/api/config` |
+| `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY` | Server-side Firebase ID-token verification; never exposed to browser |
 | `RESEND_API_KEY` | Email delivery; if absent, email is skipped with a warning |
 | `EMAIL_FROM` | Sender on a Resend-verified domain |
 | `APP_URL` | Origin used for invite links |
