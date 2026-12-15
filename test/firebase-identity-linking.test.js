@@ -34,7 +34,7 @@ test('links a verified Firebase identity to the existing member row without chan
   });
 
   await withServer(app, async (baseUrl) => {
-    const response = await fetch(baseUrl + '/me');
+    const response = await fetch(baseUrl + '/api/me');
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.user.id, existing.id);
