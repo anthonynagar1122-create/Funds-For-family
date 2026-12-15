@@ -89,7 +89,7 @@ function createFirebaseAuth(env = process.env, fetchImpl = fetch) {
 
   return {
     async verifyAuthorizationHeader(header) {
-      const match = /^Bearer\\s+(.+)$/i.exec(String(header || ''));
+      const match = /^Bearer\s+(.+)$/i.exec(String(header || ''));
       if (!match) return null;
       return verifyIdToken(match[1]);
     },
