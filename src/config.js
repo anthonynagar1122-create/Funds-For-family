@@ -16,8 +16,11 @@ function validateServerConfig(env) {
   if (!env.SUPABASE_URL) problems.push('SUPABASE_URL is missing');
   else if (!/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(env.SUPABASE_URL)) problems.push('SUPABASE_URL must be an https://<project>.supabase.co address');
   if (!resolveSupabaseKey(env).value) problems.push('SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) is missing');
-  if (!env.CLERK_PUBLISHABLE_KEY) problems.push('CLERK_PUBLISHABLE_KEY is missing');
-  if (!env.CLERK_SECRET_KEY) problems.push('CLERK_SECRET_KEY is missing');
+  if (!env.FIREBASE_projectId) problems.push('FIREBASE_projectId is missing');
+  if (!env.FIREBASE_apiKey) problems.push('FIREBASE_apiKey is missing');
+  if (!env.FIREBASE_authDomain) problems.push('FIREBASE_authDomain is missing');
+  if (!env.FIREBASE_ADMIN_CLIENT_EMAIL) problems.push('FIREBASE_ADMIN_CLIENT_EMAIL is missing');
+  if (!env.FIREBASE_ADMIN_PRIVATE_KEY) problems.push('FIREBASE_ADMIN_PRIVATE_KEY is missing');
   return problems;
 }
 
