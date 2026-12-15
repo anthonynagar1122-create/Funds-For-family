@@ -19,8 +19,6 @@ function validateServerConfig(env) {
   if (!env.FIREBASE_projectId) problems.push('FIREBASE_projectId is missing');
   if (!env.FIREBASE_apiKey) problems.push('FIREBASE_apiKey is missing');
   if (!env.FIREBASE_authDomain) problems.push('FIREBASE_authDomain is missing');
-  if (!env.FIREBASE_ADMIN_CLIENT_EMAIL) problems.push('FIREBASE_ADMIN_CLIENT_EMAIL is missing');
-  if (!env.FIREBASE_ADMIN_PRIVATE_KEY) problems.push('FIREBASE_ADMIN_PRIVATE_KEY is missing');
   return problems;
 }
 
