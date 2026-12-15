@@ -2,7 +2,7 @@
 // Browser test of the request detail page with a MOCKED Clerk and MOCKED API.
 // This proves the page renders the right forms for each role in a real browser.
 // It does NOT prove real sign-in or the real backend: those are verified separately (see the pilot ledger).
-const { routeClerk } = require('./helpers/clerk-stub');
+const { routeFirebase } = require('./helpers/firebase-stub');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -16,9 +16,6 @@ try { pw = require('playwright'); } catch { pw = null; }
 const skip = pw ? false : 'playwright not available';
 let server = null;
 let browser = null;
-
-const CLERK_STUB = `window.Clerk = class { constructor(){ this.user = { id: 'mock' }; }
-  async load(){} addListener(){} mountUserButton(){} openSignIn(){} };`;
 
 test.before(async () => {
   if (!pw) return;
@@ -41,8 +38,8 @@ async function openDetail(viewer, request) {
   try {
     const page = await ctx.newPage();
     page.setDefaultTimeout(3000);
-    await routeClerk(page, CLERK_STUB);
-    await page.route('**/api/config', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ clerkPublishableKey: 'pk_test_mock' }) }));
+    await routeFirebase(page);
+    await page.route('**/api/config', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ firebaseConfig: { apiKey: 'mock-api-key', authDomain: 'funds-for-family.firebaseapp.com', projectId: 'funds-for-family' } }) }));
     await page.route('**/api/me', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ user: { id: viewer.id, name: 'Viewer', email: 'v@example.com', isVerifier: viewer.isVerifier } }) }));
     await page.route('**/api/users/**', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ user: { id: 1, name: 'Ann', isVerifier: false } }) }));
     await page.route('**/api/requests/1', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ request }) }));
@@ -102,8 +99,8 @@ async function openPage(viewer, request, { posts = [] } = {}) {
   const page = await ctx.newPage();
   page.setDefaultTimeout(3000);
   const calls = [];
-  await routeClerk(page, CLERK_STUB);
-  await page.route('**/api/config', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ clerkPublishableKey: 'pk_test_mock' }) }));
+  await routeFirebase(page);
+  await page.route('**/api/config', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ firebaseConfig: { apiKey: 'mock-api-key', authDomain: 'funds-for-family.firebaseapp.com', projectId: 'funds-for-family' } }) }));
   await page.route('**/api/me', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ user: { id: viewer.id, name: 'Viewer', email: 'v@example.com', isVerifier: !!viewer.isVerifier } }) }));
   await page.route('**/api/users/**', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ user: { id: 1, name: 'Ann', isVerifier: false } }) }));
   await page.route('**/api/requests/1', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ request }) }));
