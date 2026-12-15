@@ -16,7 +16,7 @@ async function routeFirebase(page) {
         const auth = {
           currentUser: user,
           onAuthStateChanged(callback) { Promise.resolve().then(() => callback(user)); },
-          async signOut() { this.currentUser = null; },
+          async signOut() { this.currentUser = null; window.__signedOut = (window.__signedOut || 0) + 1; },
           async signInWithEmailAndPassword() { return { user }; },
           async createUserWithEmailAndPassword() { return { user }; },
         };
