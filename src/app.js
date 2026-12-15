@@ -30,7 +30,7 @@ const INVITE_ONLY = {
  *   now         () => Date
  *   appUrl      string, used in email links
  *   ownerEmail  string; the member with this email is admitted as admin and verifier
- *   deleteFirebaseUser async (firebaseUid) => void; removes the sign-in account after deletion, default no-op
+ *   deleteFirebaseUser async (firebaseUid, idToken) => void; removes the Firebase account after deletion, default no-op
  *   admit       async (identity) => boolean; extra admission rule, default none (invite only)
  *   requiredApprovals number, default rules.DEFAULT_REQUIRED_APPROVALS
  */
