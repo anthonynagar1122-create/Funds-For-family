@@ -1,22 +1,24 @@
 'use strict';
 // Production wiring: Clerk (identity), Resend (email), Supabase (data). Used by server.js and api/index.js.
 const express = require('express');
-const { clerkMiddleware, getAuth, createClerkClient } = require('@clerk/express');
+const { createFirebaseAuth } = require('./firebase-auth');
 const { Resend } = require('resend');
 const { createApp } = require('./app');
 const { createSupabaseRepo } = require('./supabase-repo');
 const config = require('./config');
 
 /**
- * Clerk user -> app identity. The email is trusted (owner admission, email-matched invites) only when Clerk
- * has verified it; otherwise it is null.
+ * Firebase token -> app identity. Only verified email addresses are trusted for owner admission,
+ * existing-member account linking and email-matched invitations.
  */
-function identityFromClerkUser(u) {
-  const name = [u.firstName, u.lastName].filter(Boolean).join(' ') || u.username || 'Member';
-  const primary = u.primaryEmailAddress;
-  const verified = primary?.verification?.status === 'verified';
-  const email = verified && primary.emailAddress ? primary.emailAddress : null;
-  return { clerkId: u.id, name, email, avatarUrl: u.imageUrl || null };
+function identityFromFirebaseClaims(claims) {
+  const verified = claims.email_verified === true;
+  return {
+    firebaseUid: claims.uid,
+    name: typeof claims.name === 'string' && claims.name.trim() ? claims.name.trim() : 'Member',
+    email: verified && typeof claims.email === 'string' ? claims.email : null,
+    avatarUrl: typeof claims.picture === 'string' ? claims.picture : null,
+  };
 }
 
 function buildProductionApp(env = process.env) {
@@ -25,14 +27,11 @@ function buildProductionApp(env = process.env) {
   if (problems.length) throw new Error(`Configuration incomplete: ${problems.join('; ')}`);
   const repo = createSupabaseRepo({ url: env.SUPABASE_URL, serviceRoleKey: config.resolveSupabaseKey(env).value });
 
-  // An explicit client built from this configuration, not from the process environment.
-  const clerk = createClerkClient({ secretKey: env.CLERK_SECRET_KEY, publishableKey: env.CLERK_PUBLISHABLE_KEY });
+  const firebase = createFirebaseAuth(env);
 
   const identify = async (req) => {
-    const { userId } = getAuth(req);
-    if (!userId) return null;
-    const u = await clerk.users.getUser(userId);
-    return identityFromClerkUser(u);
+    const identity = await firebase.verifyAuthorizationHeader(req.get('authorization'));
+    return identity ? identityFromFirebaseClaims(identity) : null;
   };
 
   const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
@@ -47,7 +46,7 @@ function buildProductionApp(env = process.env) {
     repo,
     identify,
     mailer,
-    deleteClerkUser: async (clerkId) => { await clerk.users.deleteUser(clerkId); },
+    deleteFirebaseUser: async (firebaseUid) => { await firebase.deleteUser(firebaseUid); },
     ownerEmail: env.OWNER_EMAIL || '',
     appUrl: env.APP_URL || 'http://localhost:3000',
     requiredApprovals: env.REQUIRED_APPROVALS ? Number(env.REQUIRED_APPROVALS) : undefined,
@@ -55,21 +54,20 @@ function buildProductionApp(env = process.env) {
 
   const root = express();
   root.disable('x-powered-by');
-  // Clerk's built-in Frontend API proxy. Mounted before every route, so proxy requests never reach our JSON parser.
-  // Live keys are served through the proxy on this domain. Development keys talk to Clerk directly.
-  const isLive = /^pk_live_/.test(env.CLERK_PUBLISHABLE_KEY || '');
-  root.use(clerkMiddleware({
-    publishableKey: env.CLERK_PUBLISHABLE_KEY,
-    secretKey: env.CLERK_SECRET_KEY,
-    frontendApiProxy: { enabled: isLive },
-  }));
   root.get('/api/config', (_req, res) => res.json({
-    clerkPublishableKey: env.CLERK_PUBLISHABLE_KEY || null,
-    clerkProxyUrl: isLive ? '/__clerk' : null,
+    firebaseConfig: {
+      apiKey: env.FIREBASE_apiKey || null,
+      authDomain: env.FIREBASE_authDomain || null,
+      projectId: env.FIREBASE_projectId || null,
+      storageBucket: env.FIREBASE_storageBucket || null,
+      messagingSenderId: env.FIREBASE_messagingSenderId || null,
+      appId: env.FIREBASE_appId || null,
+      measurementId: env.FIREBASE_measurementId || null,
+    },
   }));
   root.use(api);
   root.use(express.static(require('path').join(__dirname, '..', 'public')));
   return root;
 }
 
-module.exports = { buildProductionApp, identityFromClerkUser };
+module.exports = { buildProductionApp, identityFromFirebaseClaims };
