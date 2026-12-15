@@ -1,7 +1,7 @@
 'use strict';
 // Installable app + offline shell. Real HTTP server with canned API responses (page.route cannot see
-// requests that a service worker handles), mocked Clerk script.
-const { routeClerk } = require('../helpers/clerk-stub');
+// requests that a service worker handles), mocked Firebase Auth SDK.
+const { routeFirebase } = require('../helpers/firebase-stub');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -18,11 +18,8 @@ let browser = null;
 let base = '';
 const apiHits = [];
 
-const CLERK_STUB = `window.Clerk = class { constructor(){ this.user = { id: 'mock' }; }
-  async load(){} addListener(){} mountUserButton(){} openSignIn(){} };`;
-
 const API = {
-  '/api/config': { clerkPublishableKey: 'pk_test_mock' },
+  '/api/config': { firebaseConfig: { apiKey: 'mock-api-key', authDomain: 'funds-for-family.firebaseapp.com', projectId: 'funds-for-family' } },
   '/api/me': { user: { id: 9, name: 'Asha Rao', email: 'a@example.com', isAdmin: false } },
   '/api/feed': { requests: [] },
   '/api/home': {},
@@ -84,11 +81,11 @@ test('offline: /app/ still renders from the shell cache and shows the offline no
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   page.setDefaultTimeout(5000);
-  await routeClerk(ctx, CLERK_STUB);
+  await routeFirebase(ctx);
   try {
     await page.goto(`${base}/app/#/home`, { waitUntil: 'load' });
     await page.evaluate(() => navigator.serviceWorker.ready);
-    await page.reload({ waitUntil: 'load' }); // now controlled by the SW; API responses get saved
+    await page.reload({ waitUntil: 'load' }); // now controlled by the SW; authenticated API responses stay private
     await page.waitForSelector('nav[aria-label="Primary"] a:visible');
     assert.equal(await page.locator('#offline-note').isHidden(), true, 'no offline note while online');
 
@@ -98,14 +95,14 @@ test('offline: /app/ still renders from the shell cache and shows the offline no
     const note = page.locator('#offline-note');
     await note.waitFor({ state: 'visible' });
     assert.match(await note.innerText(), /You're offline, showing your last saved view/);
-    assert.equal(await page.evaluate(() => window.Api.fromCache), true);
+    assert.equal(await page.evaluate(() => window.Api.fromCache), false, 'private API data is never replayed from a shared cache');
   } finally { await ctx.close(); }
 });
 
 test('service worker saved nothing for mutations or admin paths', { skip }, async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
-  await routeClerk(ctx, CLERK_STUB);
+  await routeFirebase(ctx);
   try {
     await page.goto(`${base}/app/#/home`, { waitUntil: 'load' });
     await page.evaluate(() => navigator.serviceWorker.ready);
@@ -122,7 +119,7 @@ test('service worker saved nothing for mutations or admin paths', { skip }, asyn
       for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) out.push(`${r.method} ${new URL(r.url).pathname}${new URL(r.url).search}`);
       return out;
     });
-    assert.ok(saved.some((s) => s === 'GET /api/home'), 'allow-listed GET saved');
+    assert.ok(!saved.some((s) => s.startsWith('GET /api/')), 'authenticated API data is never cached');
     for (const s of saved) {
       assert.ok(s.startsWith('GET '), s);
       assert.ok(!/\/api\/(admin|invites)/.test(s), s);
