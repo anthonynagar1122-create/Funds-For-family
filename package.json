@@ -15,10 +15,10 @@
     "test:integration": "node --test test/integration/*.test.js"
   },
   "dependencies": {
-    "@clerk/express": "^2.1.96",
     "@supabase/supabase-js": "^2.119.2",
     "express": "^4.22.3",
-    "resend": "^4.8.0"
+    "resend": "^4.8.0",
+    "firebase-admin": "^13.0.2"
   },
   "devDependencies": {
     "playwright": "^1.63.0"
