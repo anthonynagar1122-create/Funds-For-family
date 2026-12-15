@@ -12,7 +12,7 @@ const patchOnly = (patch, allowed) => {
   return out;
 };
 
-const USER_PATCH = ['name', 'upiId', 'avatarUrl', 'welcomedAt', 'termsAcceptedAt', 'isAdmin', 'isVerifier', 'emailReminders', 'emailThanks'];
+const USER_PATCH = ['name', 'firebaseUid', 'upiId', 'avatarUrl', 'welcomedAt', 'termsAcceptedAt', 'isAdmin', 'isVerifier', 'emailReminders', 'emailThanks'];
 const INVITE_PATCH = ['acceptedAt', 'acceptedUserId', 'revokedAt', 'supersededAt'];
 const REQUEST_PATCH = ['status', 'decidedAt', 'fundedAt', 'repaidAt', 'fundedCents', 'rejectionReason', 'repaymentDate',
   'originalRepaymentDate', 'withdrawnAt', 'contactDecidedAt', 'category', 'purpose', 'trustedContactId'];
@@ -51,13 +51,14 @@ function createMemoryRepo() {
   return {
     // ---- users ----
     async findUserByClerkId(clerkId) { return copy([...users.values()].find((u) => u.clerkId === clerkId)); },
+    async findUserByFirebaseUid(firebaseUid) { return copy([...users.values()].find((u) => u.firebaseUid === firebaseUid && !u.deletedAt)); },
     async findUserByEmail(email) {
       const e = String(email ?? '').toLowerCase();
       return copy([...users.values()].find((u) => String(u.email ?? '').toLowerCase() === e));
     },
-    async createUser({ clerkId, name, email, avatarUrl = null, isAdmin = false, isVerifier = false }) {
+    async createUser({ clerkId = null, firebaseUid = null, name, email, avatarUrl = null, isAdmin = false, isVerifier = false }) {
       const id = nextId();
-      const u = { id, clerkId, name, email, avatarUrl, upiId: null, isAdmin, isVerifier, inviteLimit: null,
+      const u = { id, clerkId, firebaseUid, name, email, avatarUrl, upiId: null, isAdmin, isVerifier, inviteLimit: null,
         emailReminders: true, emailThanks: true, welcomedAt: null, termsAcceptedAt: null, deletedAt: null, createdAt: new Date().toISOString() };
       users.set(id, u);
       return copy(u);
@@ -99,7 +100,7 @@ function createMemoryRepo() {
       const u = users.get(id);
       if (!u) return null;
       Object.assign(u, { name: 'Former member', email: `deleted-${id}@deleted.invalid`, upiId: null, avatarUrl: null,
-        clerkId: `deleted:${id}`, deletedAt: new Date().toISOString() });
+        clerkId: `deleted:${id}`, firebaseUid: `deleted:${id}`, deletedAt: new Date().toISOString() });
       for (let i = follows.length - 1; i >= 0; i--) if (follows[i].followerId === id || follows[i].followeeId === id) follows.splice(i, 1);
       for (const inv of invites.values()) if (inv.acceptedUserId === id) inv.email = `deleted-${id}@deleted.invalid`;
       for (const [iid, inv] of invites) {
