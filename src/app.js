@@ -36,7 +36,7 @@ const INVITE_ONLY = {
  */
 function createApp({ repo, identify, mailer = async () => {}, now = () => new Date(), appUrl = 'http://localhost:3000',
   requiredApprovals = rules.DEFAULT_REQUIRED_APPROVALS, logger = console, ownerEmail = '', admit = async () => false,
-  deleteFirebaseUser = async () => {}, rateLimits = {} }) {
+  deleteFirebaseUser = async () => {}, deleteClerkUser = async () => {}, rateLimits = {} }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '32kb' }));
@@ -262,7 +262,10 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
     if (reason) return fail(res, 409, reason);
     await repo.deleteAccount(me);
     // After the data is anonymised: remove the sign-in too. A failure must not undo or fail the deletion; log the message only.
-    try { await deleteFirebaseUser(req.user.firebaseUid); } catch (err) { logger.error('Firebase user delete failed', err?.message); }
+    try {
+      if (req.user.firebaseUid) await deleteFirebaseUser(req.user.firebaseUid);
+      else if (req.user.clerkId) await deleteClerkUser(req.user.clerkId);
+    } catch (err) { logger.error('identity provider user delete failed', err?.message); }
     res.json({ ok: true });
   });
 
