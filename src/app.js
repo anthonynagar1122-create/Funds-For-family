@@ -717,7 +717,6 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
       if (r.trustedContactId === me && ['pending_verification', 'open', 'funded', 'repaid'].includes(r.status)) {
         myTrustedContactRequests.push({ ...summarise(r, asOf, me, contribs.some((c) => c.contributorId === me)), totals, raisedCents: totals.confirmedCents });
       }
-      if (r.borrowerId === me && r.status === 'contact_declined') need('repick_contact', { otherUserId: r.trustedContactId });
       if (r.borrowerId === me && r.status === 'awaiting_contact' && Number.isFinite(Date.parse(r.createdAt)) && asOf.getTime() - Date.parse(r.createdAt) >= 7 * 24 * 60 * 60 * 1000) need('repick_contact', { otherUserId: r.trustedContactId, reason: 'no_response' });
       if (r.status === 'pending_verification' && req.user.isVerifier && r.borrowerId !== me && r.trustedContactId !== me
         && !verifs.some((v) => v.verifierId === me)) need('verify', { otherUserId: r.borrowerId });
@@ -765,7 +764,7 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
       repays: await repo.listRepayments(r.id),
     })));
     const total = (list) => list.reduce((s, x) => s + x.amountCents, 0);
-    const row = (r, myRole, myAmountCents) => ({
+    const row = (r, myRole, myAmountCents, contribs = []) => ({
       requestId: r.id,
       purpose: r.purpose,
       status: (() => { const status = rules.effectiveStatus(r, asOf); const involved = r.borrowerId === me || r.trustedContactId === me || contribs.some((c) => c.contributorId === me); return status === 'overdue' && !involved ? 'funded' : status; })(),
@@ -780,14 +779,14 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
       const myPaid = total(confirmedRepays.filter((p) => p.payerId === me));
       const myLent = total(contribs.filter((c) => c.contributorId === me && c.status === 'confirmed'));
       const myReceived = total(confirmedRepays.filter((p) => p.lenderId === me));
-      if (r.borrowerId === me) out.borrowing.push(row(r, 'borrower', myPaid));
+      if (r.borrowerId === me) out.borrowing.push(row(r, 'borrower', myPaid, contribs));
       if (myLent > 0) {
-        out.lending.push(row(r, 'lender', myLent));
-        if (myReceived > 0) out.repayments.received.push(row(r, 'lender', myReceived));
+        out.lending.push(row(r, 'lender', myLent, contribs));
+        if (myReceived > 0) out.repayments.received.push(row(r, 'lender', myReceived, contribs));
       }
-      if (myPaid > 0) out.repayments.made.push(row(r, 'payer', myPaid));
-      if (r.trustedContactId === me) out.roles.trustedContact.push(row(r, 'trustedContact', 0));
-      if (verifs.some((v) => v.verifierId === me)) out.roles.verifier.push(row(r, 'verifier', 0));
+      if (myPaid > 0) out.repayments.made.push(row(r, 'payer', myPaid, contribs));
+      if (r.trustedContactId === me) out.roles.trustedContact.push(row(r, 'trustedContact', 0, contribs));
+      if (verifs.some((v) => v.verifierId === me)) out.roles.verifier.push(row(r, 'verifier', 0, contribs));
     }
     res.json(out);
   });
