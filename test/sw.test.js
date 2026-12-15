@@ -57,7 +57,8 @@ test('shouldHandle: only GET; never mutations, admin, invites or token-bearing r
   assert.equal(shouldHandle(req('GET', '/api/invites')), null);
   assert.equal(shouldHandle(req('GET', '/api/invites/abc')), null);
   assert.equal(shouldHandle(req('GET', '/api/requests/5')), null, 'not on the allow-list');
-  assert.equal(shouldHandle(req('GET', '/api/me', { 'x-invite-token': 'tok' })), null, 'token requests are never cached');
+  assert.equal(shouldHandle(req('GET', '/api/me', { 'x-invite-token': 'tok' })), null, 'invite-token requests are never cached');
+  assert.equal(shouldHandle(req('GET', '/api/me', { authorization: 'Bearer firebase-token' })), null, 'authenticated API responses are never cached');
   assert.equal(shouldHandle(req('GET', '/api/feed?join=tok')), null, 'unexpected query strings on API are not cached');
   assert.equal(shouldHandle(req('GET', '/other')), null);
 });
