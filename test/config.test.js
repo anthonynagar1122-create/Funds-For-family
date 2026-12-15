@@ -25,7 +25,7 @@ test('the legacy service-role name works when the secret key is absent', () => {
 });
 
 test('a missing Supabase key is reported by name, and the message holds no value', () => {
-  const problems = cfg.validateServerConfig({ SUPABASE_URL: `https://${STAGING_REF}.supabase.co`, CLERK_PUBLISHABLE_KEY: 'pk_test_x', CLERK_SECRET_KEY: 'sk_test_x' });
+  const problems = cfg.validateServerConfig({ SUPABASE_URL: `https://${STAGING_REF}.supabase.co`, FIREBASE_apiKey: 'firebase-api-key', FIREBASE_authDomain: 'funds-for-family.firebaseapp.com', FIREBASE_projectId: 'funds-for-family' });
   const text = problems.join('\n');
   assert.match(text, /SUPABASE_SECRET_KEY/);
   assert.match(text, /SUPABASE_SERVICE_ROLE_KEY/);
@@ -34,18 +34,18 @@ test('a missing Supabase key is reported by name, and the message holds no value
 test('missing required variables are all listed at once', () => {
   const problems = cfg.validateServerConfig({});
   const text = problems.join('\n');
-  for (const name of ['SUPABASE_URL', 'CLERK_PUBLISHABLE_KEY', 'CLERK_SECRET_KEY']) assert.match(text, new RegExp(name));
+  for (const name of ['SUPABASE_URL', 'FIREBASE_apiKey', 'FIREBASE_authDomain', 'FIREBASE_projectId']) assert.match(text, new RegExp(name));
 });
 
 test('no problem message ever contains a secret value', () => {
-  const problems = cfg.validateServerConfig({ SUPABASE_URL: 'not a url', SUPABASE_SECRET_KEY: SECRET, CLERK_SECRET_KEY: '' });
+  const problems = cfg.validateServerConfig({ SUPABASE_URL: 'not a url', SUPABASE_SECRET_KEY: SECRET, FIREBASE_apiKey: 'firebase-api-key' });
   for (const p of problems) assert.doesNotMatch(p, /TESTVALUE/);
 });
 
 test('a complete server configuration has no problems', () => {
   const problems = cfg.validateServerConfig({
     SUPABASE_URL: `https://${STAGING_REF}.supabase.co`, SUPABASE_SECRET_KEY: SECRET,
-    CLERK_PUBLISHABLE_KEY: 'pk_test_x', CLERK_SECRET_KEY: 'sk_test_x',
+    FIREBASE_apiKey: 'firebase-api-key', FIREBASE_authDomain: 'funds-for-family.firebaseapp.com', FIREBASE_projectId: 'funds-for-family',
   });
   assert.deepEqual(problems, []);
 });
@@ -65,7 +65,7 @@ test('production may use the production database', () => {
 });
 
 test('no server secret name or key literal appears in the browser folder', () => {
-  const names = ['SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'CLERK_SECRET_KEY', 'RESEND_API_KEY', 'sb_secret_', 'eyJhbGciOi'];
+  const names = ['SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'FIREBASE_apiKey', 'RESEND_API_KEY', 'sb_secret_', 'eyJhbGciOi'];
   const hits = [];
   const walk = (dir) => {
     for (const name of fs.readdirSync(dir)) {
@@ -87,7 +87,7 @@ test('the environment template holds placeholders only and names the preferred k
 
 test('the production entry point refuses to start with incomplete configuration', () => {
   const { buildProductionApp } = require('../src/services');
-  assert.throws(() => buildProductionApp({}), /CLERK_PUBLISHABLE_KEY/, 'reports every missing name, not just the first');
+  assert.throws(() => buildProductionApp({}), /FIREBASE_projectId/, 'reports every missing name, not just the first');
 });
 
 test('an uppercase production reference is still blocked in preview', () => {
