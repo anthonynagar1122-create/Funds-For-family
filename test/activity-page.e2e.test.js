@@ -1,7 +1,7 @@
 'use strict';
 // Loop A browser test: "My activity" page, with MOCKED Clerk and MOCKED /api/activity.
 // Proves the rendering against exit criteria 1–3 of .loop/activity-ledger/spec.md.
-const { routeClerk } = require('./helpers/clerk-stub');
+const { routeFirebase } = require('./helpers/firebase-stub');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -15,8 +15,6 @@ try { pw = require('playwright'); } catch { pw = null; }
 const skip = pw ? false : 'playwright not available';
 let server = null;
 let browser = null;
-const CLERK_STUB = `window.Clerk = class { constructor(){ this.user = { id: 'mock' }; }
-  async load(){} addListener(){} mountUserButton(){} openSignIn(){} };`;
 
 test.before(async () => {
   if (!pw) return;
@@ -41,8 +39,8 @@ async function openActivity(activity) {
   try {
     const page = await ctx.newPage();
     page.setDefaultTimeout(3000);
-    await routeClerk(page, CLERK_STUB);
-    await page.route('**/api/config', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ clerkPublishableKey: 'pk_test_mock' }) }));
+    await routeFirebase(page);
+    await page.route('**/api/config', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ firebaseConfig: { apiKey: 'mock-api-key', authDomain: 'funds-for-family.firebaseapp.com', projectId: 'funds-for-family' } }) }));
     await page.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ user: { id: 9, name: 'Member', email: 'm@example.com', isVerifier: false } }) }));
     await page.route('**/api/activity', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(activity) }));
     await page.goto(`http://127.0.0.1:${server.address().port}/app/#activity`, { waitUntil: 'load' });
