@@ -16,8 +16,8 @@ const has = (re, ...files) => assert.ok(re.test(files.map(source).join('\n')), `
 const DAY = 86400000;
 
 /** A running app with the owner (admin and verifier) and a second verifier, 'vera'. Everyone else joins on demand. */
-async function world({ inviteOnly = false } = {}) {
-  const s = await setup({ ownerEmail: 'owner@example.com', admitAll: !inviteOnly });
+async function world({ inviteOnly = false, cronSecret = '' } = {}) {
+  const s = await setup({ ownerEmail: 'owner@example.com', admitAll: !inviteOnly, cronSecret });
   const { call } = s;
   const id = {};
   const join = async (name) => {
