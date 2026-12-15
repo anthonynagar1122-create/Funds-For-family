@@ -710,6 +710,10 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
         }
       }
       if (r.trustedContactId === me && r.status === 'awaiting_contact') need('contact_decision', { otherUserId: r.borrowerId });
+      const daysUntilDue = Math.floor((Date.parse(`${r.repaymentDate}T00:00:00Z`) - Date.parse(`${rules.todayIst(asOf)}T00:00:00Z`)) / 86400000);
+      if ((r.borrowerId === me || r.trustedContactId === me) && ['open', 'funded'].includes(r.status) && [7, 1].includes(daysUntilDue)) {
+        need('due_reminder', { dueInDays: daysUntilDue, otherUserId: r.borrowerId === me ? r.trustedContactId : r.borrowerId });
+      }
       if (r.trustedContactId === me && ['pending_verification', 'open', 'funded', 'repaid'].includes(r.status)) {
         myTrustedContactRequests.push({ ...summarise(r, asOf, me, contribs.some((c) => c.contributorId === me)), totals, raisedCents: totals.confirmedCents });
       }
