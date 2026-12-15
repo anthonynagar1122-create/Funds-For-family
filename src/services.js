@@ -47,6 +47,7 @@ function buildProductionApp(env = process.env) {
     ownerEmail: env.OWNER_EMAIL || '',
     appUrl: env.APP_URL || 'http://localhost:3000',
     requiredApprovals: env.REQUIRED_APPROVALS ? Number(env.REQUIRED_APPROVALS) : undefined,
+    cronSecret: env.CRON_SECRET || '',
   });
 
   const root = express();
