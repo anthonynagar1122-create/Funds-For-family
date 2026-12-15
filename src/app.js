@@ -35,7 +35,7 @@ const INVITE_ONLY = {
  */
 function createApp({ repo, identify, mailer = async () => {}, now = () => new Date(), appUrl = 'http://localhost:3000',
   requiredApprovals = rules.DEFAULT_REQUIRED_APPROVALS, logger = console, ownerEmail = '', admit = async () => false,
-  deleteClerkUser = async () => {} }) {
+  deleteClerkUser = async () => {}, cronSecret = '' }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '32kb' }));
@@ -148,6 +148,29 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
       h.constructor.name === 'AsyncFunction' ? wrapAsync(h) : h));
   }
   api.get('/health', (_req, res) => res.json({ ok: true }));
+
+  // Publicly reachable only with the Vercel Cron bearer secret. The operation is idempotent:
+  // only open requests are selected, and each is transitioned once after its due date.
+  api.get('/cron/daily', async (req, res) => {
+    if (!cronSecret || req.get('authorization') !== `Bearer ${cronSecret}`) return fail(res, 401, 'Invalid cron authorization');
+    const today = rules.todayIst(now());
+    const due = (await repo.listRequestsByStatus('open')).filter((r) => r.repaymentDate <= today);
+    let funded = 0;
+    let withdrawn = 0;
+    for (const r of due) {
+      const current = await repo.getRequest(r.id);
+      if (!current || current.status !== 'open' || current.repaymentDate > today) continue;
+      const totals = rules.fundingTotals(await repo.listContributions(current.id));
+      if (totals.confirmedCents > 0) {
+        await repo.updateRequest(current.id, { status: 'funded', fundedCents: totals.confirmedCents, fundedAt: now().toISOString() });
+        funded++;
+      } else {
+        await repo.updateRequest(current.id, { status: 'withdrawn', withdrawnAt: now().toISOString() });
+        withdrawn++;
+      }
+    }
+    res.json({ ok: true, date: today, funded, withdrawn });
+  });
   api.use(requireUser);
 
   // Admin-only routes sit behind this. requireUser has already run, so an anonymous caller got 401 first.
@@ -655,8 +678,10 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
     ]);
     const rows = [...own, ...theirs].sort((a, b) => b.id - a.id);
     const items = await Promise.all(rows.map(async (r) => {
-      const totals = rules.fundingTotals(await repo.listContributions(r.id));
-      return { ...summarise(r, now(), req.user.id), totals, raisedCents: totals.confirmedCents };
+      const contributions = await repo.listContributions(r.id);
+      const totals = rules.fundingTotals(contributions);
+      const isLender = contributions.some((c) => c.contributorId === req.user.id);
+      return { ...summarise(r, now(), req.user.id, isLender), totals, raisedCents: totals.confirmedCents };
     }));
     res.json({ requests: items });
   });
@@ -670,12 +695,13 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
     const needsYou = [];
     const myRequests = [];
     const myLending = [];
+    const myTrustedContactRequests = [];
     for (const r of mine) {
       const [contribs, repays, verifs] = await Promise.all([repo.listContributions(r.id), repo.listRepayments(r.id), repo.listVerifications(r.id)]);
       const totals = rules.fundingTotals(contribs);
       const need = (kind, extra = {}) => needsYou.push({ kind, requestId: r.id, ...extra });
       if (r.borrowerId === me) {
-        myRequests.push({ ...summarise(r, asOf, me), totals, raisedCents: totals.confirmedCents });
+        myRequests.push({ ...summarise(r, asOf, me, contribs.some((c) => c.contributorId === me)), totals, raisedCents: totals.confirmedCents });
         if (r.status === 'contact_declined') need('repick_contact', { otherUserId: r.trustedContactId });
         if (r.status === 'open') {
           for (const c of contribs.filter((x) => x.status === 'sent')) {
@@ -684,6 +710,10 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
         }
       }
       if (r.trustedContactId === me && r.status === 'awaiting_contact') need('contact_decision', { otherUserId: r.borrowerId });
+      if (r.trustedContactId === me && ['pending_verification', 'open', 'funded', 'repaid'].includes(r.status)) {
+        myTrustedContactRequests.push({ ...summarise(r, asOf, me, contribs.some((c) => c.contributorId === me)), totals, raisedCents: totals.confirmedCents });
+      }
+      if (r.borrowerId === me && (r.status === 'contact_declined' || (r.status === 'awaiting_contact' && Number.isFinite(Date.parse(r.createdAt)) && asOf.getTime() - Date.parse(r.createdAt) >= 7 * 24 * 60 * 60 * 1000))) need('repick_contact', { otherUserId: r.trustedContactId });
       if (r.status === 'pending_verification' && req.user.isVerifier && r.borrowerId !== me && r.trustedContactId !== me
         && !verifs.some((v) => v.verifierId === me)) need('verify', { otherUserId: r.borrowerId });
       for (const c of contribs.filter((x) => x.contributorId === me && x.status === 'not_received')) {
@@ -714,7 +744,7 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
       return nameCache.get(id);
     };
     for (const n of needsYou) n.otherName = await nameOf(n.otherUserId);
-    res.json({ needsYou, myRequests, myLending });
+    res.json({ needsYou, myRequests, myLending, myTrustedContactRequests });
   });
 
   // The member's ledger. Built from every request they take part in (listRequestsForMember): as borrower, trusted
@@ -851,7 +881,9 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
     const r = await visibleRequest(req, res);
     if (!r) return;
     if (r.borrowerId !== req.user.id) return fail(res, 403, 'Only the borrower can choose a trusted contact');
-    if (r.status !== 'contact_declined') return fail(res, 409, 'You can choose a new trusted contact only after the first one declined');
+    const noResponseForSevenDays = r.status === 'awaiting_contact' && Number.isFinite(Date.parse(r.createdAt))
+      && now().getTime() - Date.parse(r.createdAt) >= 7 * 24 * 60 * 60 * 1000;
+    if (r.status !== 'contact_declined' && !noResponseForSevenDays) return fail(res, 409, 'Choose a new trusted contact after a decline or 7 days without a response');
     const contactId = Number(req.body?.userId);
     if (contactId === r.trustedContactId) {
       return fail(res, 409, 'Choose someone other than the person who declined', 'trustedContactId');
@@ -1065,6 +1097,7 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
     const check = rules.checkContribution({
       amountCents: parsed.paise, principalCents: r.principalCents, totals,
       contributorId: req.user.id, borrowerId: r.borrowerId, isMutual: mutual, status: r.status,
+      repaymentDate: r.repaymentDate, now: now(),
     });
     if (!check.ok) return fail(res, 409, check.reason);
     const { idempotencyKey } = idem;
@@ -1327,7 +1360,10 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
       repaidRequests: mine.filter((r) => r.borrowerId === u.id && r.status === 'repaid') });
   }
 
-  function summarise(r, asOf, viewerId) {
+  function summarise(r, asOf, viewerId, viewerIsLender = false) {
+    const rawStatus = rules.effectiveStatus(r, asOf);
+    const viewerCanSeeOverdue = viewerId === r.borrowerId || viewerId === r.trustedContactId || viewerIsLender;
+    const status = rawStatus === 'overdue' && !viewerCanSeeOverdue ? 'funded' : rawStatus;
     const out = {
       id: r.id,
       borrowerId: r.borrowerId,
@@ -1337,8 +1373,9 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
       principalCents: r.principalCents,
       fundedCents: r.fundedCents ?? null,
       repaymentDate: r.repaymentDate,
-      status: rules.effectiveStatus(r, asOf),
+      status,
       createdAt: r.createdAt,
+      canRepickTrustedContact: viewerId === r.borrowerId && (r.status === 'contact_declined' || (r.status === 'awaiting_contact' && Number.isFinite(Date.parse(r.createdAt)) && asOf.getTime() - Date.parse(r.createdAt) >= 7 * 24 * 60 * 60 * 1000)),
     };
     // The rejection reason is for the borrower only.
     if (viewerId !== undefined && viewerId === r.borrowerId && r.rejectionReason) out.rejectionReason = r.rejectionReason;
@@ -1365,16 +1402,19 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
     const owed = rules.owedByLender(contribs.map((c) => ({ ...c, lenderId: c.contributorId })), repays);
     const lenders = [...owed].map(([userId, e]) => ({ userId, ...e }));
     const payTo = await payTargets(r, viewerId, contribs, owed);
+    const borrower = await repo.getUser(r.borrowerId);
+    const borrowerTrust = viewerId === r.borrowerId || rules.isMutual(await repo.connections(viewerId), r.borrowerId) ? await trustOf(borrower) : null;
     const paidCents = repays.filter((p) => p.status === 'confirmed').reduce((s, p) => s + p.amountCents, 0);
     return {
-      ...summarise(r, asOf, viewerId),
+      ...summarise(r, asOf, viewerId, contribs.some((c) => c.contributorId === viewerId)),
       raisedCents,
       pendingCents,
+      borrowerTrust,
       totals,
       lenders,
       payTo,
       remainingCents: r.status === 'open' ? Math.max(0, r.principalCents - raisedCents - pendingCents) : 0,
-      daysOverdue: rules.daysOverdue(r.repaymentDate, asOf),
+      daysOverdue: (viewerId === r.borrowerId || viewerId === r.trustedContactId || contribs.some((c) => c.contributorId === viewerId)) ? rules.daysOverdue(r.repaymentDate, asOf) : 0,
       paidCents,
       // A rejection note is the borrower's reason: other viewers (bar the verifier who wrote it) do not get the text.
       verifications: verifs.map((v) => ({
@@ -1382,6 +1422,8 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
         note: v.decision === 'reject' && viewerId !== r.borrowerId && viewerId !== v.verifierId ? '' : v.note,
       })),
       verificationOutcome: rules.verificationOutcome(verifs, requiredApprovals),
+      waitingForVerificationTeam: viewerId === r.borrowerId && r.status === 'pending_verification'
+        && (await repo.listUsers()).filter((u) => u.isVerifier && !u.deletedAt && u.id !== r.borrowerId && u.id !== r.trustedContactId).length < requiredApprovals,
       // The UPI reference is for the lender and the borrower only.
       contributions: contribs.map((c) => {
         const out = contributionJson(c);
