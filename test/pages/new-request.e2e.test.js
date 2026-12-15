@@ -1,6 +1,6 @@
 'use strict';
-// Browser test of the new request form with a MOCKED Clerk and MOCKED API.
-const { routeClerk } = require('../helpers/clerk-stub');
+// Browser test of the new request form with MOCKED Firebase Auth and API.
+const { routeFirebase } = require('../helpers/firebase-stub');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -41,8 +41,8 @@ async function open({ users = [NAT], home = { needsYou: [], myRequests: [], myLe
   const page = await ctx.newPage();
   page.setDefaultTimeout(8000);
   const user = { id: 9, name: 'Asha Rao', email: 'a@example.com', upiId: 'a@okbank', isAdmin: false, welcomedAt: '2026-11-20T12:00:00.000Z', termsAcceptedAt: '2026-11-20T12:00:00.000Z' };
-  await routeClerk(page, CLERK_STUB);
-  await page.route('**/api/config', (route) => json(route, 200, { clerkPublishableKey: 'pk_test_mock' }));
+  await routeFirebase(page);
+  await page.route('**/api/config', (route) => json(route, 200, { firebaseConfig: { apiKey: 'mock-api-key', authDomain: 'funds-for-family.firebaseapp.com', projectId: 'funds-for-family' } }));
   await page.route('**/api/me', (route) => json(route, 200, { user }));
   await page.route('**/api/home', (route) => json(route, 200, home));
   await page.route('**/api/users*', (route) => json(route, 200, { users }));
