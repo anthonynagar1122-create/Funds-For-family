@@ -831,6 +831,7 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
       to: contact.email,
       subject: `${borrower.name} named you as their trusted contact`,
       html: `<p>${escapeHtml(borrower.name)} asked for ${formatInr(r.principalCents)} and named you as their trusted contact.</p>`
+        + `<p>Your role is to stay informed and decide whether you are comfortable being named. You are not a guarantor and have no obligation to repay this request.</p>`
         + `<p>Please accept or decline in the app: <a href="${escapeHtml(link)}">open Funds For Family</a>.</p>`,
     });
   }
