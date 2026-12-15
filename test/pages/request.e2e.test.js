@@ -1,6 +1,6 @@
 'use strict';
 // Browser test of the request detail page with a MOCKED Clerk and MOCKED API.
-const { routeClerk } = require('../helpers/clerk-stub');
+const { routeFirebase } = require('../helpers/firebase-stub');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -14,10 +14,6 @@ try { pw = require('playwright'); } catch { pw = null; }
 const skip = pw ? false : 'playwright not available';
 let server = null;
 let browser = null;
-
-const CLERK_STUB = `window.Clerk = class { constructor(){ this.user = { id: 'mock' }; }
-  async load(){} addListener(){} mountUserButton(){} openSignIn(){} };`;
-const NAMES = { 1: 'Ann Rao', 2: 'Tess Kumar', 5: 'Lena Shah', 6: 'Raj Mehta', 9: 'Viewer Nine' };
 
 test.before(async () => {
   if (!pw) return;
@@ -55,8 +51,8 @@ async function open(viewerId, request, { status = 200, width = 375 } = {}) {
   page.setDefaultTimeout(8000);
   const calls = [];
   const user = { id: viewerId, name: NAMES[viewerId] || 'Viewer', email: 'v@example.com', isAdmin: false, welcomedAt: '2026-11-20T12:00:00.000Z', termsAcceptedAt: '2026-11-20T12:00:00.000Z' };
-  await routeClerk(page, CLERK_STUB);
-  await page.route('**/api/config', (route) => json(route, 200, { clerkPublishableKey: 'pk_test_mock' }));
+  await routeFirebase(page);
+  await page.route('**/api/config', (route) => json(route, 200, { firebaseConfig: { apiKey: 'mock-api-key', authDomain: 'funds-for-family.firebaseapp.com', projectId: 'funds-for-family' } }));
   await page.route('**/api/me', (route) => json(route, 200, { user }));
   await page.route('**/api/users/*', (route) => {
     const id = Number(new URL(route.request().url()).pathname.split('/').pop());
