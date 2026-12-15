@@ -185,11 +185,12 @@ function fundingTotals(contributions) {
 }
 
 /** Contribution cap. Returns { ok, reason?, remainingCents }. */
-function checkContribution({ amountCents, principalCents, totals, contributorId, borrowerId, isMutual: mutual, status }) {
+function checkContribution({ amountCents, principalCents, totals, contributorId, borrowerId, isMutual: mutual, status, repaymentDate, now = new Date() }) {
   const remainingCents = Math.max(0, principalCents - totals.confirmedCents - totals.pendingCents);
   if (contributorId === borrowerId) return { ok: false, reason: 'You cannot fund your own request', remainingCents };
   if (!mutual) return { ok: false, reason: 'Only mutual connections can fund this request', remainingCents };
   if (status !== 'open') return { ok: false, reason: 'This request is not accepting contributions', remainingCents };
+  if (repaymentDate && repaymentDate <= todayIst(now)) return { ok: false, reason: 'This request has reached its repayment date and is no longer accepting contributions', remainingCents };
   if (!Number.isInteger(amountCents) || amountCents <= 0) {
     return { ok: false, reason: 'Contribution must be a positive amount', remainingCents };
   }
