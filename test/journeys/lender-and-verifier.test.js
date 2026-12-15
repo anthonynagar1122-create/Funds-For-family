@@ -328,7 +328,7 @@ test('after withdraw or close, the lender sees a Home item to remove their stale
   } finally { await s.close(); }
 });
 
-test('only the people in a loan see "overdue"; other mutual connections see the plain funded status (anti-shaming)', { todo: 'gap: feed and detail show status overdue and daysOverdue to every mutual connection' }, async () => {
+test('only the people in a loan see "overdue"; other mutual connections see the plain funded status (anti-shaming)', async () => {
   const s = await setup();
   try {
     const { id } = await fundedRequest(s);
@@ -404,11 +404,11 @@ test('an owner settlement shows in the request timeline and emails both sides', 
   } finally { await s.close(); }
 });
 
-test('a lender can nudge the borrower on WhatsApp to confirm ("please confirm you received")', { todo: 'gap: request page has WhatsApp text only for overdue repayment reminders' }, () => {
+test('a lender can nudge the borrower on WhatsApp to confirm ("please confirm you received")', () => {
   assert.ok(/please confirm you received/i.test(src('public/app/pages/request.js')));
 });
 
-test('a lender sees the borrower\'s trust history (member since, repaid, repaid on time) before lending', { todo: 'gap: API returns trust for mutual connections but only the own profile page renders it' }, () => {
+test('a lender sees the borrower\'s trust history (member since, repaid, repaid on time) before lending', () => {
   const page = src('public/app/pages/request.js') + src('public/app/pages/circle.js');
   assert.ok(/\.trust\b|trustHtml|Trust history/.test(page));
 });
@@ -532,7 +532,7 @@ test('verifiers are told by email when a request starts waiting for them', { tod
   } finally { await s.close(); }
 });
 
-test('the borrower sees "Waiting for the verification team" when fewer than two verifiers are eligible (proposed field waitingForVerificationTeam)', { todo: 'gap: only the admin Gaps tab knows; the borrower sees "Two approvals are needed"' }, async () => {
+test('the borrower sees "Waiting for the verification team" when fewer than two verifiers are eligible (proposed field waitingForVerificationTeam)', async () => {
   const s = await setup({ ownerEmail: 'boss@example.com' });
   try {
     await s.call('boss', 'GET', '/me');
