@@ -19,6 +19,7 @@
       case 'fix_contribution': return { title: `${who} says${amt} has not arrived`, cta: 'Fix' };
       case 'fix_repayment': return { title: `${who} says your${amt} repayment has not arrived`, cta: 'Fix' };
       case 'contact_decision': return { title: `${who} asked you to be their trusted contact`, cta: 'Decide' };
+      case 'due_reminder': return { title: `Repayment is due in ${n.dueInDays} day${n.dueInDays === 1 ? '' : 's'} for ${who}`, cta: 'Review' };
       case 'verify': return { title: n.otherName ? `Verify a request from ${who}` : 'Verify a request', cta: 'Verify' };
       case 'repick_contact': return { title: n.reason === 'no_response' ? `${who} has not responded for 7 days. Choose another trusted contact` : `${who} declined. Choose another trusted contact`, cta: 'Choose' };
       default: return { title: 'Needs your attention', cta: 'Open' };
