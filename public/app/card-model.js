@@ -88,7 +88,7 @@
     const out = [];
     if (WITHDRAWABLE.includes(request.status) && confirmed === 0) out.push({ id: 'withdraw', label: 'Withdraw request' });
     if (request.status === 'open' && confirmed > 0) out.push({ id: 'close', label: 'Close with ' + formatCents(confirmed), confirmedCents: confirmed });
-    if (request.status === 'contact_declined') out.push({ id: 'repick-contact', label: 'Choose another trusted contact' });
+    if (request.status === 'contact_declined' || request.canRepickTrustedContact) out.push({ id: 'repick-contact', label: 'Choose another trusted contact' });
     if (request.status === 'rejected') out.push({ id: 'try-again', label: 'Try again' });
     return out;
   }
