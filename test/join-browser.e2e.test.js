@@ -1,6 +1,6 @@
 'use strict';
 // Browser test of invite handling and the request form, with a MOCKED Clerk and MOCKED API.
-const { routeClerk } = require('./helpers/clerk-stub');
+const { routeFirebase } = require('./helpers/firebase-stub');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -14,9 +14,6 @@ try { pw = require('playwright'); } catch { pw = null; }
 const skip = pw ? false : 'playwright not available';
 let server = null;
 let browser = null;
-const CLERK_STUB = `window.Clerk = class { constructor(){ this.user = { id: 'mock' }; }
-  async load(){} addListener(){} mountUserButton(){} openSignIn(){} };`;
-
 test.before(async () => {
   if (!pw) return;
   server = http.createServer((req, res) => {
@@ -39,8 +36,8 @@ async function open(hash, { me = (route) => json(route, 200, { user: { id: 9, na
   const page = await ctx.newPage();
   page.setDefaultTimeout(3000);
   const meHeaders = [];
-  await routeClerk(page, CLERK_STUB);
-  await page.route('**/api/config', (route) => json(route, 200, { clerkPublishableKey: 'pk_test_mock' }));
+  await routeFirebase(page);
+  await page.route('**/api/config', (route) => json(route, 200, { firebaseConfig: { apiKey: 'mock-api-key', authDomain: 'funds-for-family.firebaseapp.com', projectId: 'funds-for-family' } }));
   await page.route('**/api/me', (route) => { meHeaders.push(route.request().headers()['x-invite-token']); return me(route); });
   await page.route('**/api/feed', (route) => json(route, 200, { requests: [] }));
   await page.route('**/api/home', (route) => json(route, 200, { needsYou: [], myRequests: [], myLending: [] }));
