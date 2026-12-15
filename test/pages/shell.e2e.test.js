@@ -1,6 +1,6 @@
 'use strict';
-// Browser test of the app shell (router + responsive navigation) with a MOCKED Clerk and MOCKED API.
-const { routeClerk } = require('../helpers/clerk-stub');
+// Browser test of the app shell (router + responsive navigation) with MOCKED Firebase Auth and API.
+const { routeFirebase } = require('../helpers/firebase-stub');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -15,8 +15,6 @@ const skip = pw ? false : 'playwright not available';
 let server = null;
 let browser = null;
 
-const CLERK_STUB = `window.Clerk = class { constructor(){ this.user = { id: 'mock' }; }
-  async load(){} addListener(){} mountUserButton(){} openSignIn(){} };`;
 
 test.before(async () => {
   if (!pw) return;
@@ -39,7 +37,7 @@ async function open(hash, { width = 1280, isAdmin = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 800 }, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   page.setDefaultTimeout(3000);
-  await routeClerk(page, CLERK_STUB);
+  await routeFirebase(page);
   await page.route('**/api/config', (route) => json(route, 200, { clerkPublishableKey: 'pk_test_mock' }));
   await page.route('**/api/me', (route) => json(route, 200, { user: { id: 9, name: 'Asha Rao', email: 'a@example.com', isAdmin } }));
   await page.route('**/api/feed', (route) => json(route, 200, { requests: [] }));
