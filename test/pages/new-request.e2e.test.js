@@ -15,9 +15,6 @@ const skip = pw ? false : 'playwright not available';
 let server = null;
 let browser = null;
 
-const CLERK_STUB = `window.Clerk = class { constructor(){ this.user = { id: 'mock' }; }
-  async load(){} addListener(){} mountUserButton(){} openSignIn(){} };`;
-
 test.before(async () => {
   if (!pw) return;
   server = http.createServer((req, res) => {
