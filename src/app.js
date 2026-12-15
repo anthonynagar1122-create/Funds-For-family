@@ -94,6 +94,7 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
       }
       const identity = await identify(req);
       if (!identity?.firebaseUid && !identity?.clerkId) { authLimit.failed(req); return fail(res, 401, 'Sign in required'); }
+      req.authToken = identity.idToken || null;
       const verifiedEmail = String(identity.email ?? '').trim().toLowerCase();
       const isOwnerEmail = Boolean(ownerEmail && verifiedEmail && verifiedEmail === ownerEmail.trim().toLowerCase());
       let user = identity.firebaseUid ? await repo.findUserByFirebaseUid(identity.firebaseUid) : await repo.findUserByClerkId(identity.clerkId);
@@ -266,7 +267,7 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
     await repo.deleteAccount(me);
     // After the data is anonymised: remove the sign-in too. A failure must not undo or fail the deletion; log the message only.
     try {
-      if (req.user.firebaseUid) await deleteFirebaseUser(req.user.firebaseUid);
+      if (req.user.firebaseUid) await deleteFirebaseUser(req.user.firebaseUid, req.authToken);
       else if (req.user.clerkId) await deleteClerkUser(req.user.clerkId);
     } catch (err) { logger.error('identity provider user delete failed', err?.message); }
     res.json({ ok: true });
