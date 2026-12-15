@@ -1,5 +1,5 @@
 'use strict';
-// Production wiring: Clerk (identity), Resend (email), Supabase (data). Used by server.js and api/index.js.
+// Production wiring: Firebase Auth (identity), Resend (email), Supabase (data). Used by server.js and api/index.js.
 const express = require('express');
 const { createFirebaseAuth } = require('./firebase-auth');
 const { Resend } = require('resend');
@@ -31,7 +31,7 @@ function buildProductionApp(env = process.env) {
 
   const identify = async (req) => {
     const identity = await firebase.verifyAuthorizationHeader(req.get('authorization'));
-    return identity ? identityFromFirebaseClaims(identity) : null;
+    return identity;
   };
 
   const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
