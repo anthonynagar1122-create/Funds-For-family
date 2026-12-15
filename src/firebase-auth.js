@@ -25,12 +25,7 @@ function createFirebaseAuth(env = process.env) {
       if (!match) return null;
       const decoded = await auth.verifyIdToken(match[1], true);
       if (!decoded?.uid) return null;
-      return {
-        firebaseUid: decoded.uid,
-        name: typeof decoded.name === 'string' && decoded.name.trim() ? decoded.name.trim() : 'Member',
-        email: decoded.email_verified === true && typeof decoded.email === 'string' ? decoded.email : null,
-        avatarUrl: typeof decoded.picture === 'string' ? decoded.picture : null,
-      };
+      return decoded;
     },
     async deleteUser(firebaseUid) {
       if (!firebaseUid) return;
