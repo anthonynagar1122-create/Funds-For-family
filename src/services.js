@@ -21,6 +21,18 @@ function identityFromFirebaseClaims(claims) {
   };
 }
 
+/**
+ * Legacy Clerk identity adapter retained for the one-way account migration and unit tests.
+ * Production requests are verified through Firebase Auth only.
+ */
+function identityFromClerkUser(u) {
+  const name = [u.firstName, u.lastName].filter(Boolean).join(' ') || u.username || 'Member';
+  const primary = u.primaryEmailAddress;
+  const verified = primary?.verification?.status === 'verified';
+  const email = verified && primary.emailAddress ? primary.emailAddress : null;
+  return { clerkId: u.id, name, email, avatarUrl: u.imageUrl || null };
+}
+
 function buildProductionApp(env = process.env) {
   // Every entry point (server.js and api/index.js) passes through here, so the same checks always run.
   const problems = [...config.validateServerConfig(env), ...config.isolationProblems(env)];
@@ -70,4 +82,4 @@ function buildProductionApp(env = process.env) {
   return root;
 }
 
-module.exports = { buildProductionApp, identityFromFirebaseClaims };
+module.exports = { buildProductionApp, identityFromFirebaseClaims, identityFromClerkUser };
