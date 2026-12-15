@@ -5,16 +5,16 @@
 | Service | Responsibility | Credentials / configuration | Release status |
 |---|---|---|---|
 | Supabase | PostgreSQL, transactional ledger, audit history | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (legacy `SUPABASE_SERVICE_ROLE_KEY` is accepted) | Staging project exists; migrations 0001–0007 are recorded there |
-| Firebase Authentication | User sign-in and verified identity | `FIREBASE_apiKey`, `FIREBASE_authDomain`, `FIREBASE_projectId`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY` | Migration branch; preview acceptance required |
+| Firebase Authentication | User sign-in and verified identity | `FIREBASE_apiKey`, `FIREBASE_authDomain`, `FIREBASE_projectId`, `FIREBASE_appId` | Migration branch; preview acceptance required |
 | Resend | Invites and notifications | `RESEND_API_KEY`, `EMAIL_FROM` | Configure a verified sender before enabling email delivery |
-| Vercel | Preview and production hosting | Application variables below | Existing project; deployment of the current security branch is intentionally deferred |
+| Vercel | Preview and production hosting | Application variables below | Existing project; Firebase migration preview is under validation |
 | GitHub Actions | Unit, browser and staging integration checks | GitHub Environment `staging` secrets | Unit/browser and dependency gates run in CI; staging gate awaits secrets |
 
 ## Environments and secret boundaries
 
 - Repository: `anthonynagar1122-create/Funds-For-family`.
-- Working branch: `security/production-readiness-2026-11`.
-- Pull request: [#1](https://github.com/anthonynagar1122-create/Funds-For-family/pull/1), kept as draft until release gates pass.
+- Firebase migration branch: `feature/firebase-auth-migration`.
+- The Firebase migration is isolated from `main`; it must remain a draft until preview and security gates pass.
 - Staging Supabase project ref: `sgtfdoiauximmktdhrxb`. Its URL is `https://sgtfdoiauximmktdhrxb.supabase.co`.
 - Production project ref: `enqxchwiqfdqwrvuqlph`. Never use production credentials in staging tests.
 
@@ -22,7 +22,7 @@ Set secrets in their target consoles; never commit them or paste them into chat.
 
 ### Vercel Preview variables
 
-Set the following for the Firebase migration branch only, with Preview as the target:
+Set the following for the Firebase migration branch only, with Preview as the target. The Firebase Web config is already present at project level; do not copy production database credentials into Preview:
 
 | Variable | Value / rule |
 |---|---|
@@ -32,8 +32,6 @@ Set the following for the Firebase migration branch only, with Preview as the ta
 | `FIREBASE_authDomain` | Firebase Authentication domain |
 | `FIREBASE_projectId` | Firebase project ID |
 | `FIREBASE_appId` | Firebase Web app ID |
-| `FIREBASE_ADMIN_CLIENT_EMAIL` | Firebase service-account client email; mark Sensitive |
-| `FIREBASE_ADMIN_PRIVATE_KEY` | Firebase service-account private key; mark Sensitive |
 | `APP_URL` | The matching Preview origin |
 
 Do not copy the staging URL or key into Production. Do not replace existing production values as part of the Preview setup.
@@ -45,7 +43,7 @@ In repository Settings → Environments → `staging`, configure:
 - `STAGING_SUPABASE_URL` = `https://sgtfdoiauximmktdhrxb.supabase.co`
 - `STAGING_SUPABASE_SERVICE_ROLE_KEY` = the staging service-role key
 
-The workflow refuses to run if the URL points at production. Values are not printed in logs.
+The staging integration workflow must refuse to run if the URL points at production. Values must never be printed in logs.
 
 ## Database migration procedure
 
@@ -91,7 +89,7 @@ No step in this checklist authorizes a production migration, production secret c
 | `SUPABASE_URL` | Supabase project URL |
 | `SUPABASE_SECRET_KEY` | Server-only database access; legacy `SUPABASE_SERVICE_ROLE_KEY` is accepted |
 | `FIREBASE_apiKey`, `FIREBASE_authDomain`, `FIREBASE_projectId`, `FIREBASE_appId` | Browser sign-in configuration exposed through `/api/config` |
-| `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY` | Server-side Firebase ID-token verification; never exposed to browser |
+| Firebase signing certificates | Retrieved from Google's public Secure Token certificate endpoint; ID-token signatures and claims are verified server-side |
 | `RESEND_API_KEY` | Email delivery; if absent, email is skipped with a warning |
 | `EMAIL_FROM` | Sender on a Resend-verified domain |
 | `APP_URL` | Origin used for invite links |
