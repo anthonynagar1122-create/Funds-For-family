@@ -101,8 +101,11 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
       // the member's numeric ID and every financial relationship during the Clerk-to-Firebase transition.
       if (!user && identity.firebaseUid && verifiedEmail) {
         const existing = await repo.findUserByEmail(verifiedEmail);
-        if (existing && !existing.deletedAt && !existing.firebaseUid) {
-          user = await repo.updateUser(existing.id, { firebaseUid: identity.firebaseUid });
+        if (existing && !existing.deletedAt) {
+          if (existing.firebaseUid && existing.firebaseUid !== identity.firebaseUid) {
+            return fail(res, 409, 'This email is already linked to a different sign-in account. Contact support.');
+          }
+          if (!existing.firebaseUid) user = await repo.updateUser(existing.id, { firebaseUid: identity.firebaseUid });
         }
       }
       if (user && isOwnerEmail && !user.isAdmin) {
@@ -120,7 +123,7 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
           const claimed = await repo.claimInvite(admission.invite.id, { acceptedAt: now().toISOString() });
           if (!claimed) {
             // Lost the claim. If the same person's first request already created the row, carry on as that member.
-            user = await repo.findUserByClerkId(identity.clerkId);
+            user = identity.firebaseUid ? await repo.findUserByFirebaseUid(identity.firebaseUid) : await repo.findUserByClerkId(identity.clerkId);
             if (!user) return res.status(403).json(INVITE_ONLY);
           }
         }
