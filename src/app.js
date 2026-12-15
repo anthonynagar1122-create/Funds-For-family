@@ -163,9 +163,11 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
       const totals = rules.fundingTotals(await repo.listContributions(current.id));
       if (totals.confirmedCents > 0) {
         await repo.updateRequest(current.id, { status: 'funded', fundedCents: totals.confirmedCents, fundedAt: now().toISOString() });
+        await mailSentLenders(current, 'closed at its due date');
         funded++;
       } else {
         await repo.updateRequest(current.id, { status: 'withdrawn', withdrawnAt: now().toISOString() });
+        await mailSentLenders(current, 'withdrawn at its due date');
         withdrawn++;
       }
     }
