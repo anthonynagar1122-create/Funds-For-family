@@ -10,7 +10,8 @@
   <meta name="theme-color" content="#1f6f5c">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link rel="stylesheet" href="/styles.css">
-  <script async crossorigin="anonymous" integrity="sha384-IIRGG9p4at4nJ414rGwHhn3XcwfhYzv07lMjw+vAMQxcr1jaIhH2FCpAyo8J5OAT" src="https://cdn.jsdelivr.net/npm/@clerk/clerk-js@5.128.3/dist/clerk.browser.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -26,7 +27,17 @@
     <section id="signed-out" class="panel" hidden>
       <h1>Help family and friends, with purpose and trust.</h1>
       <p class="lede">Request a small amount, have its purpose verified by a team, and let people in your circle fund it. Repay on the due date.</p>
-      <button class="btn btn-primary" id="sign-in" type="button">Sign in to continue</button>
+      <form id="auth-form" class="auth-form">
+        <label for="auth-email">Email address</label>
+        <input id="auth-email" name="email" type="email" autocomplete="email" required>
+        <label for="auth-password">Password</label>
+        <input id="auth-password" name="password" type="password" autocomplete="current-password" minlength="8" required>
+        <div class="row-actions">
+          <button class="btn btn-primary" id="sign-in" type="submit">Sign in</button>
+          <button class="btn btn-secondary" id="create-account" type="button">Create account</button>
+        </div>
+        <p class="muted" id="auth-status" role="status" aria-live="polite">New accounts must verify their email and have an invitation.</p>
+      </form>
     </section>
 
     <section id="view-home" hidden aria-label="Home"><div id="home"></div></section>
