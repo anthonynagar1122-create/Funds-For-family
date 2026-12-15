@@ -93,13 +93,13 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
         return res.status(429).json({ error: 'Too many sign-in attempts. Try again later.' });
       }
       const identity = await identify(req);
-      if (!identity?.firebaseUid) { authLimit.failed(req); return fail(res, 401, 'Sign in required'); }
+      if (!identity?.firebaseUid && !identity?.clerkId) { authLimit.failed(req); return fail(res, 401, 'Sign in required'); }
       const verifiedEmail = String(identity.email ?? '').trim().toLowerCase();
       const isOwnerEmail = Boolean(ownerEmail && verifiedEmail && verifiedEmail === ownerEmail.trim().toLowerCase());
-      let user = await repo.findUserByFirebaseUid(identity.firebaseUid);
+      let user = identity.firebaseUid ? await repo.findUserByFirebaseUid(identity.firebaseUid) : await repo.findUserByClerkId(identity.clerkId);
       // Link a verified Firebase account to its existing member row by exact email. This preserves
       // the member's numeric ID and every financial relationship during the Clerk-to-Firebase transition.
-      if (!user && verifiedEmail) {
+      if (!user && identity.firebaseUid && verifiedEmail) {
         const existing = await repo.findUserByEmail(verifiedEmail);
         if (existing && !existing.deletedAt && !existing.firebaseUid) {
           user = await repo.updateUser(existing.id, { firebaseUid: identity.firebaseUid });
@@ -128,12 +128,12 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
           let created = true;
           try {
             user = await repo.createUser({
-              firebaseUid: identity.firebaseUid, name: identity.name || 'Member', email: identity.email,
+              firebaseUid: identity.firebaseUid || null, clerkId: identity.clerkId || null, name: identity.name || 'Member', email: identity.email,
               avatarUrl: identity.avatarUrl ?? null, isAdmin: owner, isVerifier: owner,
             });
           } catch (err) {
             // A concurrent first request may have created or linked the row. Use it if it is there.
-            user = await repo.findUserByFirebaseUid(identity.firebaseUid);
+            user = identity.firebaseUid ? await repo.findUserByFirebaseUid(identity.firebaseUid) : await repo.findUserByClerkId(identity.clerkId);
             if (!user) {
               // Nobody was created: give the claimed invite back so it can still be used.
               if (admission.via === 'invite') await repo.updateInvite(admission.invite.id, { acceptedAt: null }).catch(() => {});
