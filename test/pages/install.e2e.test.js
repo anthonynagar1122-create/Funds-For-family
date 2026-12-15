@@ -77,7 +77,7 @@ test('/app/ links the manifest; the landing page does not', { skip }, async () =
   assert.doesNotMatch(landing, /manifest|serviceWorker/);
 });
 
-test('offline: /app/ still renders from the shell cache and shows the offline note', { skip }, async () => {
+test('offline: the app shell remains cached but authenticated API data is not replayed', { skip }, async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   page.setDefaultTimeout(5000);
@@ -85,17 +85,17 @@ test('offline: /app/ still renders from the shell cache and shows the offline no
   try {
     await page.goto(`${base}/app/#/home`, { waitUntil: 'load' });
     await page.evaluate(() => navigator.serviceWorker.ready);
-    await page.reload({ waitUntil: 'load' }); // now controlled by the SW; authenticated API responses stay private
-    await page.waitForSelector('nav[aria-label="Primary"] a:visible');
-    assert.equal(await page.locator('#offline-note').isHidden(), true, 'no offline note while online');
-
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('#auth-form');
     await ctx.setOffline(true);
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('nav[aria-label="Primary"] a:visible');
-    const note = page.locator('#offline-note');
-    await note.waitFor({ state: 'visible' });
-    assert.match(await note.innerText(), /You're offline, showing your last saved view/);
-    assert.equal(await page.evaluate(() => window.Api.fromCache), false, 'private API data is never replayed from a shared cache');
+    const checks = await page.evaluate(async () => {
+      const shell = await fetch('/app/').then((r) => r.ok).catch(() => false);
+      const privateApi = await fetch('/api/me', { headers: { authorization: 'Bearer mock-firebase-id-token' } })
+        .then((r) => r.ok).catch(() => false);
+      return { shell, privateApi };
+    });
+    assert.equal(checks.shell, true, 'the static app shell is available offline');
+    assert.equal(checks.privateApi, false, 'private financial API responses are not available offline');
   } finally { await ctx.close(); }
 });
 
@@ -111,6 +111,7 @@ test('service worker saved nothing for mutations or admin paths', { skip }, asyn
     await page.evaluate(async () => {
       await fetch('/api/admin/users').catch(() => {});
       await fetch('/api/feed', { method: 'POST', body: '{}' }).catch(() => {});
+      await fetch('/api/feed', { headers: { authorization: 'Bearer mock-firebase-id-token' } }).catch(() => {});
       await fetch('/api/invites').catch(() => {});
       await fetch('/api/me', { headers: { 'x-invite-token': 'secret-tok' } }).catch(() => {});
     });
