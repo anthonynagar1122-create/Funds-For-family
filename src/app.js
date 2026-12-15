@@ -713,7 +713,8 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
       if (r.trustedContactId === me && ['pending_verification', 'open', 'funded', 'repaid'].includes(r.status)) {
         myTrustedContactRequests.push({ ...summarise(r, asOf, me, contribs.some((c) => c.contributorId === me)), totals, raisedCents: totals.confirmedCents });
       }
-      if (r.borrowerId === me && (r.status === 'contact_declined' || (r.status === 'awaiting_contact' && Number.isFinite(Date.parse(r.createdAt)) && asOf.getTime() - Date.parse(r.createdAt) >= 7 * 24 * 60 * 60 * 1000))) need('repick_contact', { otherUserId: r.trustedContactId });
+      if (r.borrowerId === me && r.status === 'contact_declined') need('repick_contact', { otherUserId: r.trustedContactId });
+      if (r.borrowerId === me && r.status === 'awaiting_contact' && Number.isFinite(Date.parse(r.createdAt)) && asOf.getTime() - Date.parse(r.createdAt) >= 7 * 24 * 60 * 60 * 1000) need('repick_contact', { otherUserId: r.trustedContactId, reason: 'no_response' });
       if (r.status === 'pending_verification' && req.user.isVerifier && r.borrowerId !== me && r.trustedContactId !== me
         && !verifs.some((v) => v.verifierId === me)) need('verify', { otherUserId: r.borrowerId });
       for (const c of contribs.filter((x) => x.contributorId === me && x.status === 'not_received')) {
@@ -726,7 +727,7 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
       if (contribs.some((c) => c.contributorId === me)) {
         const owed = rules.owedByLender(contribs.map((c) => ({ ...c, lenderId: c.contributorId })), repays).get(me)
           ?? { lentCents: 0, repaidCents: 0, pendingRepayCents: 0, owedCents: 0 };
-        myLending.push({ ...summarise(r, asOf, me), totals, myLentCents: owed.lentCents, myRepaidCents: owed.repaidCents, myOwedCents: owed.owedCents });
+        myLending.push({ ...summarise(r, asOf, me, true), totals, myLentCents: owed.lentCents, myRepaidCents: owed.repaidCents, myOwedCents: owed.owedCents });
       }
     }
     // A verifier also sees requests waiting for a decision they have not made.
@@ -763,7 +764,7 @@ function createApp({ repo, identify, mailer = async () => {}, now = () => new Da
     const row = (r, myRole, myAmountCents) => ({
       requestId: r.id,
       purpose: r.purpose,
-      status: rules.effectiveStatus(r, asOf),
+      status: (() => { const status = rules.effectiveStatus(r, asOf); const involved = r.borrowerId === me || r.trustedContactId === me || contribs.some((c) => c.contributorId === me); return status === 'overdue' && !involved ? 'funded' : status; })(),
       principalCents: r.principalCents,
       repaymentDate: r.repaymentDate,
       myRole,
