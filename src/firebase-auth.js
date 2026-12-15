@@ -48,12 +48,14 @@ function createFirebaseAuth(env = process.env, fetchImpl = fetch) {
     const [encodedHeader, encodedPayload, encodedSignature] = parts;
     const header = decodePart(encodedHeader);
     if (header.alg !== 'RS256' || typeof header.kid !== 'string') throw new Error('Unsupported Firebase ID token signature');
-    const keys = await getCertificates(fetchImpl);
-    const certificate = keys[header.kid];
+    let keys = await getCertificates(fetchImpl);
+    let certificate = keys[header.kid];
     if (!certificate) {
       certificateCache.expiresAt = 0;
-      throw new Error('Unknown Firebase signing key');
+      keys = await getCertificates(fetchImpl);
+      certificate = keys[header.kid];
     }
+    if (!certificate) throw new Error('Unknown Firebase signing key');
     const valid = crypto.verify(
       'RSA-SHA256',
       Buffer.from(`${encodedHeader}.${encodedPayload}`),
