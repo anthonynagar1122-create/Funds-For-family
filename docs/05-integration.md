@@ -8,7 +8,7 @@
 | Firebase Authentication | User sign-in and verified identity | `FIREBASE_apiKey`, `FIREBASE_authDomain`, `FIREBASE_projectId`, `FIREBASE_appId` | Migration branch; preview acceptance required |
 | Resend | Invites and notifications | `RESEND_API_KEY`, `EMAIL_FROM` | Configure a verified sender before enabling email delivery |
 | Vercel | Preview and production hosting | Application variables below | Existing project; Firebase migration preview is under validation |
-| GitHub Actions | Unit, browser and staging integration checks | GitHub Environment `staging` secrets | Unit/browser and dependency gates run in CI; staging gate awaits secrets |
+| Vercel build gate | Unit and API tests | `npm test` via the `build` script | Added on the Firebase migration branch; browser and live database acceptance remain pending |
 
 ## Environments and secret boundaries
 
@@ -36,26 +36,22 @@ Set the following for the Firebase migration branch only, with Preview as the ta
 
 Do not copy the staging URL or key into Production. Do not replace existing production values as part of the Preview setup.
 
-### GitHub Actions staging environment
+### Staging integration credentials
 
-In repository Settings → Environments → `staging`, configure:
-
-- `STAGING_SUPABASE_URL` = `https://sgtfdoiauximmktdhrxb.supabase.co`
-- `STAGING_SUPABASE_SERVICE_ROLE_KEY` = the staging service-role key
-
-The staging integration workflow must refuse to run if the URL points at production. Values must never be printed in logs.
+The Firebase migration preview needs a branch-scoped `SUPABASE_URL` pointing to staging and a branch-scoped `SUPABASE_SECRET_KEY` containing the staging service-role/secret key. The latter is not currently configured for this branch. Add it in Vercel Project Settings → Environment Variables with Preview target and Git branch `feature/firebase-auth-migration`; mark it Sensitive. Never paste the key into chat or commit it.
 
 ## Database migration procedure
 
 Migrations are versioned in `supabase/migrations/` and must be reviewed and applied in order to the intended project.
 
-Current security branch migration set:
+Shared security branch migration set:
 
 1. `0001_init.sql` — base schema.
 2. `0002` and `0003` — customer-ready schema changes and UPI constraint correction (versioned in the Supabase migration history).
 3. `0004_atomic_financial_ledger.sql` and `0005_financial_audit_actor_attribution.sql` — atomic create/correction flows, idempotency and append-only financial audit attribution.
 4. `0006_admin_audit_and_role_management.sql` — administrator role changes, append-only admin audit, support assignment and resolution RPCs.
 5. `0007_index_audit_actor_foreign_keys.sql` — indexes for audit actor and support assignment foreign keys.
+6. `0008_firebase_auth_identity.sql` — nullable legacy Clerk identity plus unique Firebase UID mapping; preserves existing member IDs.
 
 Staging migration history also contains an earlier empty/no-op entry named `atomic_financial_ledger`, followed by the implementation migration. Reconcile this history with the checked-in migration files before relying on an automated `supabase db push` from a fresh environment. Do not delete migration history or apply an unreviewed repair to production.
 
@@ -69,12 +65,12 @@ After applying or reconciling migrations in staging, verify:
 
 ## Deployment and acceptance sequence
 
-Deployments are intentionally deferred until the planned deployment window. Before that window, finish code review and local checks without triggering another Vercel deployment.
+The migration branch has its own Vercel preview. Its build now runs the unit/API suite before producing a deployment. Live preview acceptance remains blocked until the staging-only database key is configured.
 
 1. Confirm the PR head, base-branch divergence and changed-file conflicts. Keep the PR draft until these are resolved.
-2. Confirm the staging-only Vercel and GitHub secrets are present (names only; never reveal values).
-3. Reconcile migration history, then run the staging-only database integration workflow.
-4. Require the unit/API/browser checks, dependency audit and database integration checks to pass.
+2. Confirm the staging-only Vercel URL and secret are present (names only; never reveal values).
+3. Reconcile migration history, then run staging-only database integration checks.
+4. Require the Vercel unit/API build gate, browser checks, dependency audit and database integration checks to pass.
 5. Deploy a fresh Preview for the exact reviewed commit; do not treat the older Preview as evidence for newer commits.
 6. Complete Firebase email/password sign-in, verified-email enforcement, existing-member linking, member/admin/verifier role access, support assignment, financial create/correct/confirm, keyboard, mobile, 200% zoom and reduced-motion acceptance using synthetic staging users.
 7. Review logs, audit trails, error monitoring and security/performance advisors.
