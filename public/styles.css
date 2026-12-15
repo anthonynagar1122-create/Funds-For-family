@@ -25,6 +25,8 @@ h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 var(--space-3); }
 h2 { font-size: 1.2rem; margin: var(--space-8) 0 var(--space-3); }
 a { color: var(--color-brand-700); }
 :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+/* Keep primary interactive targets comfortable on touch screens. */
+button, .btn, input:not([type="checkbox"]):not([type="radio"]), select, textarea { min-height: 44px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip-link { position: absolute; left: -999px; top: 0; background: var(--color-surface); padding: var(--space-2) var(--space-4); }
 .skip-link:focus { left: var(--space-4); top: var(--space-4); z-index: 10; }
