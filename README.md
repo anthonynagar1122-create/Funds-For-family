@@ -1,37 +1,35 @@
 # Funds For Family
 
-A community web app where members request small, purpose-checked loans from their trusted circle. A verification team checks the purpose, members record transfers directly, and both sides confirm receipts. Interest is disabled while the policy is under review; the app does not move money.
+A private loan book for families. A member asks their circle for up to ₹50,000, their trusted contact vouches for it, family members pay by UPI, and both sides confirm every payment and repayment. No interest. The app keeps the record; it never holds or moves money.
 
-**Stack:** Vercel (hosting) · Supabase (Postgres) · Clerk (sign-in) · Resend (email) · GitHub (source).
+Decisions: [docs/16-redesign-decisions.md](docs/16-redesign-decisions.md). Older documents are in `docs/archive/` and no longer apply.
 
-## Documentation
-| Doc | Contents |
-|---|---|
-| [docs/01-idea.md](docs/01-idea.md) | Idea, goals, assumptions |
-| [docs/02-architecture.md](docs/02-architecture.md) | System design, stack choices, trade-offs, known limitations |
-| [docs/03-specifications.md](docs/03-specifications.md) | Functional and non-functional requirements |
-| [docs/04-data-model.md](docs/04-data-model.md) | Database tables and access model |
-| [docs/05-integration.md](docs/05-integration.md) | Services, environment variables, deployment order |
-| [docs/06-design-system.md](docs/06-design-system.md) | Design tokens and components |
-| [docs/07-design-critique.md](docs/07-design-critique.md) | Heuristic design review |
-| [docs/08-user-research-plan.md](docs/08-user-research-plan.md) | Research questions and method |
-| [docs/09-figma-design-to-code.md](docs/09-figma-design-to-code.md) | Figma status (blocked on a file) |
-| [docs/10-backend-design.md](docs/10-backend-design.md) | Endpoint design, failure modes, authorisation map |
+## How it is built
 
-## Run locally
-Requirements: Node.js 22+.
+| Part | Where | Notes |
+|---|---|---|
+| Web pages | Vercel, static files in `public/` | Landing page at `/`, member app at `/app/` (plain ES modules, no build step) |
+| API | Cloudflare Worker in `workers/api/` | `funds-for-family-api-preview` (preview) and `funds-for-family-api` (production) |
+| Database | Neon project `funds-for-family` | Branch `preview` for previews, `production` for the live app; schema `ff`; the Worker connects as role `ff_worker` |
+| Sign-in | Firebase project `funds-for-family` | Google and email/password; the Worker checks Firebase ID tokens |
+| Email | Resend | Optional; alerts still show in the app without it |
 
-```bash
-npm install
-cp .env.example .env      # fill in the Supabase, Clerk and Resend values
-npm test                  # unit and API tests (no external services needed)
-npm start                 # http://localhost:3000
-```
+## Worker settings
 
-The database schema and subsequent changes are versioned in `supabase/migrations/`. Apply all migrations in order with the Supabase CLI (`supabase db push`) against the intended environment. Do not apply staging-only test data or credentials to production. The security preview branch currently includes atomic financial ledger migrations (0004–0005), audited Admin/Support workflows (0006), and audit actor foreign-key indexes (0007).
+Plain settings are in `workers/api/wrangler.jsonc` (preview) and `wrangler.production.jsonc` (production). Secrets are set in Cloudflare only, never in this repository:
 
-## Deploy
-See [docs/05-integration.md](docs/05-integration.md#deployment-order). In short: migrate Supabase, set Clerk and Resend keys, import the repo into Vercel, then promote a verifier with `node scripts/make-verifier.js <email>`.
+- `DATABASE_URL`: Neon connection string for role `ff_worker` on the matching branch
+- `OWNER_EMAIL`: the owner's sign-in email; that person can join without an invite and sees the owner screen
+- `RESEND_API_KEY`: optional, for email alerts (also set `EMAIL_FROM` to a sender on a verified domain)
 
-## Project status
-Pre-launch. Interest is disabled pending owner and legal/compliance review. Verification threshold (2 approvals) and feed rule (followings and followers) remain product rules to validate. See `docs/01-idea.md`.
+## Database changes
+
+Migrations are in `db/migrations/`, applied in order to the Neon `preview` branch first. A production migration needs the owner's approval.
+
+## Tests
+
+`npm test` runs the Worker's unit tests (money rules, sign-in checks, CORS).
+
+## Releases
+
+Pushing to `main` deploys the web pages on Vercel. The production API deploys only from branch `deploy/production-api`. Every production release, production migration and merge to `main` needs the owner's approval.

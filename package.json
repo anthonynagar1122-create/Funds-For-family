@@ -1,26 +1,9 @@
 {
   "name": "funds-for-family",
-  "version": "0.1.0",
-  "description": "A community web app where families and friends request and fund small loans with verified purposes.",
+  "version": "1.0.0",
   "private": true,
-  "main": "src/server.js",
-  "type": "commonjs",
-  "engines": {
-    "node": ">=22"
-  },
+  "description": "A family loan book: ask your circle, your trusted contact vouches, both sides confirm every UPI payment. No interest.",
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js",
-    "test": "node --test test/*.test.js test/pages/*.test.js",
-    "test:integration": "node --test test/integration/*.test.js"
-  },
-  "dependencies": {
-    "@clerk/express": "^2.1.96",
-    "@supabase/supabase-js": "^2.119.2",
-    "express": "^4.22.3",
-    "resend": "^4.8.0"
-  },
-  "devDependencies": {
-    "playwright": "^1.63.0"
+    "test": "cd workers/api && npm test"
   }
 }
