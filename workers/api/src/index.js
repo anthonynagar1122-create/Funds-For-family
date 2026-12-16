@@ -1,6 +1,6 @@
 // Funds For Family API on Cloudflare Workers, backed by Neon. Sign-in is Firebase (Google or email).
 // The app records loans between family members; money moves directly between them by UPI (D-6).
-import { neon } from '@neondatabase/serverless';
+import { neon } from './neon-http.js';
 import { ApiError, json, corsHeaders, readJson, onlyKeys, idParam, text } from './http.js';
 import { verifyIdToken, bearer, sha256Hex, randomToken } from './auth.js';
 import { notify, deliverPending, vapidKeys } from './notify.js';

@@ -9,9 +9,6 @@
     "deploy:preview": "wrangler deploy --config wrangler.jsonc",
     "deploy:production": "wrangler deploy --config wrangler.production.jsonc"
   },
-  "dependencies": {
-    "@neondatabase/serverless": "^1.0.2"
-  },
   "devDependencies": {
     "wrangler": "^4.0.0"
   }

@@ -17,10 +17,10 @@
     "FIREBASE_AUTH_DOMAIN": "funds-for-family.firebaseapp.com",
     "FIREBASE_API_KEY": "",
     "FIREBASE_APP_ID": "",
-    "APP_URL": "https://funds-for-family-git-rebuild-new-stack-anthonynagar1122-7962s-projects.vercel.app",
+    "APP_URL": "https://funds-for-family-git-reb-9c9147-anthonynagar1122-7962s-projects.vercel.app",
     "VAPID_SUBJECT": "https://funds-for-family.vercel.app",
     "EMAIL_FROM": "",
-    "ALLOWED_ORIGINS": "http://localhost:3000"
+    "ALLOWED_ORIGINS": "https://funds-for-family-git-reb-9c9147-anthonynagar1122-7962s-projects.vercel.app,http://localhost:3000"
   },
   "observability": { "enabled": true }
 }
