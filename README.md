@@ -20,6 +20,7 @@ Plain settings are in `workers/api/wrangler.jsonc` (preview) and `wrangler.produ
 
 - `DATABASE_URL`: Neon connection string for role `ff_worker` on the matching branch
 - `OWNER_EMAIL`: the owner's sign-in email; that person can join without an invite and sees the owner screen
+- `FIREBASE_API_KEY`, `FIREBASE_APP_ID`: the Firebase web app's apiKey and appId (Firebase Project settings > Your apps)
 - `RESEND_API_KEY`: optional, for email alerts (also set `EMAIL_FROM` to a sender on a verified domain)
 
 ## Database changes

@@ -1,6 +1,6 @@
 {
   // Production API. Deploys only from branch deploy/production-api and uses the Neon "production" branch.
-  // Secrets (set in Cloudflare, never here): DATABASE_URL, OWNER_EMAIL, RESEND_API_KEY.
+  // Secrets (set in Cloudflare, never here): DATABASE_URL, OWNER_EMAIL, FIREBASE_API_KEY, FIREBASE_APP_ID, RESEND_API_KEY.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "funds-for-family-api",
   "main": "src/index.js",
@@ -15,8 +15,6 @@
   "vars": {
     "FIREBASE_PROJECT_ID": "funds-for-family",
     "FIREBASE_AUTH_DOMAIN": "funds-for-family.firebaseapp.com",
-    "FIREBASE_API_KEY": "",
-    "FIREBASE_APP_ID": "",
     "APP_URL": "https://funds-for-family.vercel.app",
     "VAPID_SUBJECT": "https://funds-for-family.vercel.app",
     "EMAIL_FROM": "",
