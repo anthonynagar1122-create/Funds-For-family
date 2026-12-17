@@ -6,3 +6,5 @@ data/
 .env
 .DS_Store
 .vercel
+.wrangler/
+.wrangler-dry-run*/

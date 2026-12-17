@@ -1,0 +1,24 @@
+{
+  // Preview API. Deploys from branch rebuild/new-stack and uses the Neon "preview" branch.
+  // Secrets (set in Cloudflare, never here): DATABASE_URL, OWNER_EMAIL, FIREBASE_API_KEY, FIREBASE_APP_ID, RESEND_API_KEY.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "funds-for-family-api-preview",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "triggers": { "crons": ["30 3 * * *"] },
+  "ratelimits": [
+    { "name": "AUTH_RATE_LIMITER", "namespace_id": "5101", "simple": { "limit": 20, "period": 60 } },
+    { "name": "WRITE_RATE_LIMITER", "namespace_id": "5102", "simple": { "limit": 30, "period": 60 } },
+    { "name": "READ_RATE_LIMITER", "namespace_id": "5103", "simple": { "limit": 120, "period": 60 } }
+  ],
+  "vars": {
+    "FIREBASE_PROJECT_ID": "funds-for-family",
+    "FIREBASE_AUTH_DOMAIN": "funds-for-family.firebaseapp.com",
+    "APP_URL": "https://funds-for-family-git-reb-9c9147-anthonynagar1122-7962s-projects.vercel.app",
+    "VAPID_SUBJECT": "https://funds-for-family.vercel.app",
+    "EMAIL_FROM": "",
+    "ALLOWED_ORIGINS": "https://funds-for-family-git-reb-9c9147-anthonynagar1122-7962s-projects.vercel.app,http://localhost:3000"
+  },
+  "observability": { "enabled": true }
+}
